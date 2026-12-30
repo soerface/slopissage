@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Room, findForbidden, UNLIMITED } from '../game.js';
+import { WORDS } from '../words.js';
+
+function started(settings = {}) {
+  const room = new Room('TEST');
+  Object.assign(room.settings, settings);
+  const p = {};
+  for (const team of ['red', 'blue']) {
+    for (const master of [true, false]) {
+      const player = room.players.get(room.join(`${team} ${master}`));
+      player.online = 1;
+      room.sit(player, team, master);
+      p[team + (master ? 'Master' : '')] = player;
+    }
+  }
+  const watcher = room.players.get(room.join('watcher'));
+  room.start();
+  const turn = () => room.game.turn;
+  return {
+    room, p, watcher, turn,
+    master: () => p[`${turn()}Master`],
+    guesser: () => p[turn()],
+    find: (kind) => room.game.cards.findIndex((c) => c.kind === kind && !c.revealed),
+    clue(number = 2) {
+      room.painted(room.prompt(this.master(), 'qwertz', number), 'img');
+    },
+  };
+}
+
+test('board has 9, 8, 7 and 1 cards and the team with 9 starts', () => {
+  const { room, turn } = started();
+  const count = (kind) => room.game.cards.filter((c) => c.kind === kind).length;
+  assert.equal(count(turn()), 9);
+  assert.equal(count(turn() === 'red' ? 'blue' : 'red'), 8);
+  assert.equal(count('neutral'), 7);
+  assert.equal(count('black'), 1);
+  assert.equal(new Set(room.game.cards.map((c) => c.word)).size, 25);
+});
+
+test('needs both teams complete', () => {
+  const room = new Room('TEST');
+  room.sit(room.players.get(room.join('a')), 'red', true);
+  assert.throws(() => room.start(), /Rot braucht/);
+});
+
+test('guessers never see the colours or the prompt, before the end', () => {
+  const g = started();
+  g.clue();
+  for (const player of [g.p.red, g.p.blue, g.watcher]) {
+    const json = JSON.stringify(g.room.view(player));
+    assert.ok(!json.includes('qwertz'));
+    assert.ok(g.room.view(player).game.cards.every((c) => c.kind === null));
+  }
+  const otherMaster = g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster;
+  assert.ok(!JSON.stringify(g.room.view(otherMaster)).includes('qwertz'));
+  assert.ok(g.room.view(g.master()).game.cards.every((c) => c.kind));
+
+  g.room.reveal(g.guesser(), g.find('black'));
+  assert.equal(g.room.phase, 'over');
+  assert.equal(g.room.view(g.watcher).game.history[0].prompt, 'qwertz');
+});
+
+test('number plus one guesses, then the other team', () => {
+  const g = started();
+  const first = g.turn();
+  g.clue(1);
+  g.room.reveal(g.guesser(), g.find(first));
+  assert.equal(g.turn(), first);
+  g.room.reveal(g.guesser(), g.find(first));
+  assert.notEqual(g.turn(), first);
+  assert.equal(g.room.phase, 'clue');
+});
+
+test('a wrong card ends the turn, passing needs one guess', () => {
+  const g = started();
+  const first = g.turn();
+  g.clue();
+  assert.throws(() => g.room.pass(g.guesser()), /Mindestens/);
+  g.room.reveal(g.guesser(), g.find('neutral'));
+  assert.notEqual(g.turn(), first);
+});
+
+test('finding all words wins, also when the other team does it', () => {
+  const g = started();
+  const first = g.turn();
+  g.clue(UNLIMITED);
+  for (let i = 0; i < 9; i++) g.room.reveal(g.guesser(), g.find(first));
+  assert.equal(g.room.game.winner, first);
+
+  const h = started();
+  const second = h.turn() === 'red' ? 'blue' : 'red';
+  h.room.game.cards.filter((c) => c.kind === second).slice(1).forEach((c) => (c.revealed = true));
+  h.clue();
+  h.room.reveal(h.guesser(), h.find(second));
+  assert.equal(h.room.game.winner, second);
+});
+
+test('only the right people may act', () => {
+  const g = started();
+  const waiting = g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster;
+  assert.throws(() => g.room.prompt(waiting, 'x', 1), /nicht dran/);
+  assert.throws(() => g.room.prompt(g.guesser(), 'x', 1), /Spielleitung/);
+  g.clue();
+  assert.throws(() => g.room.reveal(g.master(), 0), /rät nicht/);
+  assert.throws(() => g.room.reveal(g.watcher, 0), /nicht dran/);
+});
+
+test('whoever saw the colours cannot guess later', () => {
+  const g = started();
+  const team = g.turn();
+  const old = g.master();
+  assert.throws(() => g.room.sit(old, team, false), /Farben/);
+  assert.throws(() => g.room.sit(g.watcher, team, true), /schon/);
+  old.online = 0;
+  g.room.sit(g.watcher, team, true);
+  assert.equal(g.room.master(team), g.watcher);
+  assert.throws(() => g.room.sit(old, team, false), /Farben/);
+});
+
+test('rerolls hide the picture until it is shown', () => {
+  const g = started({ rerolls: 1 });
+  g.clue();
+  assert.equal(g.room.phase, 'review');
+  assert.equal(g.room.view(g.guesser()).game.clue, null);
+  g.room.reroll(g.master());
+  g.clue();
+  assert.equal(g.room.phase, 'guess');
+  assert.equal(g.room.game.history.length, 1);
+});
+
+test('a picture for an abandoned game is dropped, a failed one can be retried', () => {
+  const g = started();
+  const job = g.room.prompt(g.master(), 'qwertz', 1);
+  assert.throws(() => g.room.prompt(g.master(), 'again', 1));
+  g.room.paintFailed(job);
+  assert.equal(g.room.phase, 'clue');
+  const second = g.room.prompt(g.master(), 'qwertz', 1);
+  g.room.toLobby();
+  assert.equal(g.room.painted(second, 'img'), false);
+  assert.equal(g.room.phase, 'lobby');
+});
+
+test('open words are forbidden in both languages', () => {
+  const g = started();
+  const card = g.room.game.cards[0];
+  for (const word of card.forbidden) {
+    assert.throws(() => g.room.prompt(g.master(), `a big ${word}!`, 1), /liegt noch aus/);
+  }
+});
+
+test('findForbidden', () => {
+  assert.equal(findForbidden('Zwei ÄPFEL', ['Apfel']), 'Apfel');
+  assert.equal(findForbidden('three dogs', ['Hund', 'dog']), 'dog');
+  assert.equal(findForbidden('Feuerwehrauto', ['Feuer']), 'Feuer');
+  assert.equal(findForbidden('a red traffic light', ['traffic light']), 'traffic light');
+  assert.equal(findForbidden('spring in a teapot', ['ring', 'tea', 'pot']), null);
+  assert.equal(findForbidden('a grumpy wizard', ['king']), null);
+});
+
+test('word list has no duplicates', () => {
+  for (const lang of ['de', 'en']) assert.equal(new Set(WORDS.map((w) => w[lang])).size, WORDS.length);
+});

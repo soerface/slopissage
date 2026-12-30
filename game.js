@@ -1,0 +1,338 @@
+// The rules, without any networking. Everything a player may know goes through `Room.view`.
+import { randomBytes, randomInt } from 'node:crypto';
+import { WORDS } from './words.js';
+
+export class GameError extends Error {}
+
+export const UNLIMITED = 'inf';
+export const DEFAULT_SETTINGS = { lang: 'de', shit: 'shitty', rerolls: 0 };
+const SETTINGS = { lang: ['de', 'en'], shit: ['ok', 'shitty', 'worst'], rerolls: [0, 1, 3] };
+const MAX_PLAYERS = 30;
+const MAX_PROMPT = 300;
+
+const other = (team) => (team === 'red' ? 'blue' : 'red');
+const newId = () => randomBytes(12).toString('base64url');
+
+function shuffle(list) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const fold = (s) =>
+  s.toLowerCase().replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '');
+
+const ENDINGS = ['', 's', 'es', 'e', 'n', 'en', 'er', 'ern', 'ing', 'y'];
+
+/** The first word that `prompt` gives away, or null. Compounds count for words of 5+ letters. */
+export function findForbidden(prompt, words) {
+  const tokens = fold(prompt).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const text = ` ${tokens.join(' ')} `;
+  for (const word of words) {
+    const w = fold(word);
+    const hit = w.includes(' ')
+      ? text.includes(` ${w}`)
+      : tokens.some((t) => (w.length >= 5 && t.includes(w)) || ENDINGS.some((e) => t === w + e));
+    if (hit) return word;
+  }
+  return null;
+}
+
+export class Room {
+  constructor(code) {
+    this.code = code;
+    this.players = new Map(); // token -> player
+    this.settings = { ...DEFAULT_SETTINGS };
+    this.phase = 'lobby'; // lobby, clue, painting, review, guess, over
+    this.usedWords = new Set();
+    this.game = null;
+    this.touched = Date.now();
+  }
+
+  join(name) {
+    const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    if (!clean) throw new GameError('Bitte gib einen Namen ein.');
+    if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
+    if ([...this.players.values()].some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
+      throw new GameError('Den Namen gibt es hier schon.');
+    }
+    const token = newId();
+    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0 });
+    return token;
+  }
+
+  master(team) {
+    return [...this.players.values()].find((p) => p.team === team && p.master);
+  }
+
+  // --- lobby ---
+
+  sit(player, team, master) {
+    if (!['red', 'blue', null].includes(team)) throw new GameError('Dieses Team gibt es nicht.');
+    master = Boolean(master && team);
+    const running = this.phase !== 'lobby' && this.phase !== 'over';
+    // Whoever has seen the colours can't go back to guessing.
+    if (running && player.sawKey) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
+    const current = master ? this.master(team) : null;
+    if (current && current !== player) {
+      if (current.online) throw new GameError(`${current.name} hat die Spielleitung schon.`);
+      if (running) current.team = null; // back later, they can only watch
+      current.master = false;
+    }
+    if (running && player.team && player.team !== team) throw new GameError('Im laufenden Spiel kannst du das Team nicht wechseln.');
+    player.team = team;
+    player.master = master;
+    if (running && master) player.sawKey = true;
+    this.unmark(player);
+  }
+
+  set(key, value) {
+    if (this.phase !== 'lobby') throw new GameError('Einstellungen gehen nur in der Lobby.');
+    if (!Object.hasOwn(SETTINGS, key) || !SETTINGS[key].includes(value)) throw new GameError('Diese Einstellung gibt es nicht.');
+    this.settings[key] = value;
+  }
+
+  start() {
+    if (this.phase !== 'lobby') throw new GameError('Das Spiel läuft schon.');
+    const missing = this.missing();
+    if (missing) throw new GameError(missing);
+
+    let pool = WORDS.filter((w) => !this.usedWords.has(w.de));
+    if (pool.length < 25) {
+      this.usedWords.clear();
+      pool = WORDS;
+    }
+    const words = shuffle(pool).slice(0, 25);
+    words.forEach((w) => this.usedWords.add(w.de));
+
+    const first = randomInt(2) ? 'red' : 'blue';
+    const kinds = shuffle([
+      ...Array(9).fill(first),
+      ...Array(8).fill(other(first)),
+      ...Array(7).fill('neutral'),
+      'black',
+    ]);
+    this.game = {
+      turn: first,
+      cards: words.map((w, i) => ({
+        word: w[this.settings.lang],
+        forbidden: w.forbidden,
+        kind: kinds[i],
+        revealed: false,
+        marks: new Set(),
+      })),
+      clue: null, // { team, prompt, number, image, guesses, rerollsLeft }
+      job: null,
+      history: [],
+      winner: null,
+      reason: null,
+    };
+    for (const p of this.players.values()) p.sawKey = p.master;
+    this.phase = 'clue';
+  }
+
+  missing() {
+    for (const [team, label] of [['red', 'Team Rot'], ['blue', 'Team Blau']]) {
+      if (!this.master(team)) return `${label} braucht noch eine Spielleitung.`;
+      if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
+        return `${label} braucht noch jemanden zum Raten.`;
+      }
+    }
+    return null;
+  }
+
+  toLobby() {
+    this.phase = 'lobby';
+    this.game = null;
+  }
+
+  // --- the clue ---
+
+  /** Starts painting and returns the job; the caller paints and calls `painted` or `paintFailed`. */
+  prompt(player, prompt, number) {
+    this.need(player, 'clue', true);
+    const text = String(prompt ?? '').replace(/\s+/g, ' ').trim();
+    if (!text) throw new GameError('Schreib erst einen Prompt.');
+    if (text.length > MAX_PROMPT) throw new GameError(`Höchstens ${MAX_PROMPT} Zeichen.`);
+    if (number !== UNLIMITED && !(Number.isInteger(number) && number >= 0 && number <= 9)) {
+      throw new GameError('Die Anzahl muss zwischen 0 und 9 liegen.');
+    }
+    const open = this.game.cards.filter((c) => !c.revealed);
+    for (const card of open) {
+      if (findForbidden(text, [card.word, ...card.forbidden])) {
+        throw new GameError(`„${card.word}“ liegt noch aus und darf nicht im Prompt stehen.`);
+      }
+    }
+    const g = this.game;
+    const rerollsLeft = g.clue ? g.clue.rerollsLeft : this.settings.rerolls;
+    g.clue = { team: g.turn, prompt: text, number, image: null, guesses: [], rerollsLeft };
+    return this.paint();
+  }
+
+  paint() {
+    this.phase = 'painting';
+    this.game.job = { id: newId(), prompt: this.game.clue.prompt, shit: this.settings.shit };
+    return this.game.job;
+  }
+
+  /** False if the game has moved on without this picture. */
+  painted(job, image) {
+    if (this.game?.job !== job) return false;
+    this.game.job = null;
+    this.game.clue.image = image;
+    this.phase = 'review';
+    if (!this.game.clue.rerollsLeft) this.publish();
+    return true;
+  }
+
+  paintFailed(job) {
+    if (this.game?.job !== job) return false;
+    this.game.job = null;
+    this.phase = 'clue';
+    return true;
+  }
+
+  reroll(player) {
+    this.need(player, 'review', true);
+    this.game.clue.rerollsLeft--;
+    this.phase = 'clue'; // with the clue still there, so that the prompt can be changed
+  }
+
+  show(player) {
+    this.need(player, 'review', true);
+    this.publish();
+  }
+
+  publish() {
+    this.game.history.push(this.game.clue);
+    this.phase = 'guess';
+  }
+
+  // --- guessing ---
+
+  mark(player, index) {
+    this.need(player, 'guess', false);
+    const card = this.openCard(index);
+    if (!card.marks.delete(player.id)) card.marks.add(player.id);
+  }
+
+  reveal(player, index) {
+    this.need(player, 'guess', false);
+    const card = this.openCard(index);
+    const g = this.game;
+    card.revealed = true;
+    card.marks.clear();
+    g.clue.guesses.push({ word: card.word, kind: card.kind });
+
+    if (card.kind === 'black') return this.end(other(g.turn), 'black');
+    for (const team of ['red', 'blue']) {
+      if (!this.left(team)) return this.end(team, 'words');
+    }
+    if (card.kind !== g.turn || this.guessesLeft() === 0) this.nextTurn();
+  }
+
+  pass(player) {
+    this.need(player, 'guess', false);
+    if (!this.game.clue.guesses.length) throw new GameError('Mindestens ein Wort müsst ihr raten.');
+    this.nextTurn();
+  }
+
+  guessesLeft() {
+    const { number, guesses } = this.game.clue;
+    if (number === UNLIMITED || number === 0) return null;
+    return number + 1 - guesses.length;
+  }
+
+  left(team) {
+    return this.game.cards.filter((c) => c.kind === team && !c.revealed).length;
+  }
+
+  nextTurn() {
+    const g = this.game;
+    g.turn = other(g.turn);
+    g.clue = null;
+    g.cards.forEach((c) => c.marks.clear());
+    this.phase = 'clue';
+  }
+
+  end(winner, reason) {
+    this.game.winner = winner;
+    this.game.reason = reason;
+    this.game.cards.forEach((c) => c.marks.clear());
+    this.phase = 'over';
+  }
+
+  need(player, phase, master) {
+    if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
+    if (player.team !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
+    if (player.master !== master) {
+      throw new GameError(master ? 'Das darf nur die Spielleitung.' : 'Die Spielleitung rät nicht mit.');
+    }
+  }
+
+  openCard(index) {
+    const card = Number.isInteger(index) ? this.game.cards[index] : null;
+    if (!card || card.revealed) throw new GameError('Diese Karte ist schon aufgedeckt.');
+    return card;
+  }
+
+  unmark(player) {
+    this.game?.cards.forEach((c) => c.marks.delete(player.id));
+  }
+
+  // --- what one player gets to see ---
+
+  view(player) {
+    const g = this.game;
+    const people = [...this.players.values()];
+    const view = {
+      code: this.code,
+      phase: this.phase,
+      settings: this.settings,
+      you: { id: player.id, name: player.name, team: player.team, master: player.master },
+      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, online: p.online > 0 })),
+      missing: this.phase === 'lobby' ? this.missing() : null,
+      game: null,
+    };
+    if (!g) return view;
+
+    const over = this.phase === 'over';
+    const names = new Map(people.map((p) => [p.id, p.name]));
+    const ownClue = player.master && player.team === g.clue?.team;
+    const published = this.phase === 'guess' || over;
+    view.game = {
+      turn: g.turn,
+      winner: g.winner,
+      reason: g.reason,
+      left: { red: this.left('red'), blue: this.left('blue') },
+      cards: g.cards.map((c) => ({
+        word: c.word,
+        revealed: c.revealed,
+        kind: c.revealed || over || player.master ? c.kind : null,
+        marks: [...c.marks].map((id) => names.get(id)).filter(Boolean),
+        marked: c.marks.has(player.id),
+      })),
+      clue: g.clue && (published || ownClue)
+        ? {
+            image: g.clue.image,
+            number: g.clue.number,
+            guessesLeft: this.guessesLeft(),
+            guessed: g.clue.guesses.length,
+            prompt: ownClue || over ? g.clue.prompt : null,
+            rerollsLeft: ownClue ? g.clue.rerollsLeft : null,
+          }
+        : null,
+      history: g.history.map((c) => ({
+        team: c.team,
+        image: c.image,
+        number: c.number,
+        guesses: c.guesses,
+        prompt: over || (player.master && player.team === c.team) ? c.prompt : null,
+      })),
+    };
+    return view;
+  }
+}

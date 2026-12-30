@@ -1,0 +1,13 @@
+{
+  "name": "slopissage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "mock": "PAINTER=mock node server.js",
+    "bots": "node scripts/bots.js",
+    "test": "node --test"
+  }
+}
