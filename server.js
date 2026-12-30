@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GameError, Room } from './game.js';
-import { paint } from './painter.js';
+import { LEVELS, invalidOption, paint } from './painter.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8765);
@@ -13,6 +13,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/lab.js': ['lab.js', 'text/javascript; charset=utf-8'],
   '/vendor/qrcode.mjs': ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
@@ -45,7 +46,7 @@ function dropImages(room) {
 
 async function paintJob(room, job) {
   try {
-    const picture = await paint(job.prompt, job.shit);
+    const picture = await paint(job.prompt, job.options ?? LEVELS[job.shit]);
     const id = randomBytes(16).toString('base64url');
     if (!room.painted(job, id)) return;
     images.set(id, { ...picture, code: room.code });
@@ -75,7 +76,31 @@ const ACTIONS = {
   mark: (room, player, { card }) => room.mark(player, card),
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),
+  lab: (room, player, { options }) => {
+    if (options !== null) checkLab(room, options);
+    room.lab = options;
+  },
 };
+
+/** Debug rooms may paint without playing, with any options. */
+async function paintLab(room, { prompt, options }) {
+  checkLab(room, options);
+  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 300) throw new GameError('Schreib erst einen Prompt.');
+  const start = Date.now();
+  try {
+    const { type, data } = await paint(prompt, options);
+    return { image: `data:${type};base64,${data.toString('base64')}`, ms: Date.now() - start };
+  } catch (error) {
+    console.error('lab painting failed:', error.message);
+    throw new GameError(`Malen ging nicht: ${error.message}`);
+  }
+}
+
+function checkLab(room, options) {
+  if (!room.debug) throw new GameError('Das geht nur im Debug-Modus.');
+  const invalid = invalidOption(options);
+  if (invalid) throw new GameError(`Ungültiger Wert für ${invalid}.`);
+}
 
 async function readJson(req) {
   let body = '';
@@ -130,7 +155,7 @@ async function handle(req, res) {
     return reply(res, 200, { code: room.code, token: room.join(name) });
   }
 
-  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act)$/);
+  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act|lab)$/);
   if (!match) return reply(res, 404, { error: 'Nicht gefunden.' });
   const room = rooms.get(match[1]);
   if (!room) return reply(res, 404, { error: 'Diesen Raum gibt es nicht (mehr).' });
@@ -146,6 +171,11 @@ async function handle(req, res) {
     const player = room.players.get(url.searchParams.get('token'));
     if (!player) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
     return listen(req, res, room, player);
+  }
+  if (match[2] === 'lab' && req.method === 'POST') {
+    const { token, ...args } = await readJson(req);
+    if (!room.players.has(token)) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
+    return reply(res, 200, await paintLab(room, args));
   }
   if (match[2] === 'act' && req.method === 'POST') {
     const { token, type, ...args } = await readJson(req);

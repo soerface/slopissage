@@ -4,8 +4,7 @@ import { WORDS } from './words.js';
 
 export class GameError extends Error {}
 
-export const UNLIMITED = 'inf';
-export const DEFAULT_SETTINGS = { lang: 'de', shit: 'ok', rerolls: 0, openWords: false };
+export const DEFAULT_SETTINGS = { lang: 'de', shit: 'ok', rerolls: 1, openWords: true };
 const SETTINGS = { lang: ['de', 'en'], shit: ['ok', 'shitty', 'worst'], rerolls: [0, 1, 3], openWords: [false, true] };
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
@@ -49,6 +48,7 @@ export class Room {
     this.phase = 'lobby'; // lobby, clue, painting, review, guess, over
     this.usedWords = new Set();
     this.game = null;
+    this.lab = null; // picture options that replace the level, only in debug rooms
     this.touched = Date.now();
   }
 
@@ -66,8 +66,13 @@ export class Room {
     }
     if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
     const token = newId();
-    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: puppet ? 1 : 0 });
+    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, puppet, online: puppet ? 1 : 0 });
     return token;
+  }
+
+  /** Debug rooms are those with puppets. */
+  get debug() {
+    return [...this.players.values()].some((p) => p.puppet);
   }
 
   master(team) {
@@ -166,8 +171,8 @@ export class Room {
     if (!text) throw new GameError('Schreib erst einen Prompt.');
     if (text.length > MAX_PROMPT) throw new GameError(`Höchstens ${MAX_PROMPT} Zeichen.`);
     if (number === null || number === undefined) throw new GameError('Wähle noch die Anzahl der Wörter.');
-    if (number !== UNLIMITED && !(Number.isInteger(number) && number >= 0 && number <= 9)) {
-      throw new GameError('Die Anzahl muss zwischen 0 und 9 liegen.');
+    if (!(Number.isInteger(number) && number >= 1 && number <= 9)) {
+      throw new GameError('Die Anzahl muss zwischen 1 und 9 liegen.');
     }
     const open = this.settings.openWords ? [] : this.game.cards.filter((c) => !c.revealed);
     for (const card of open) {
@@ -183,7 +188,7 @@ export class Room {
 
   paint() {
     this.phase = 'painting';
-    this.game.job = { id: newId(), prompt: this.game.clue.prompt, shit: this.settings.shit };
+    this.game.job = { id: newId(), prompt: this.game.clue.prompt, shit: this.settings.shit, options: this.lab };
     return this.game.job;
   }
 
@@ -251,7 +256,6 @@ export class Room {
 
   guessesLeft() {
     const { number, guesses } = this.game.clue;
-    if (number === UNLIMITED || number === 0) return null;
     return number + 1 - guesses.length;
   }
 

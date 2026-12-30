@@ -1,10 +1,10 @@
+import { openLab } from './lab.js';
 import qrcode from './vendor/qrcode.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TEAM = { red: 'Rot', blue: 'Blau' };
-const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'inf'];
-const showNumber = (n) => (n === 'inf' ? '∞' : n);
+const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ?p=2 gives a tab its own player, to try the game alone in several tabs.
@@ -142,7 +142,7 @@ function followTurn() {
 
 function debugBar() {
   const buttons = PUPPETS.map(([name], i) => `<button data-do="puppet" data-index="${i}" aria-pressed="${puppets[i] === session?.token}">${name}</button>`);
-  return `${buttons.join('')}<button data-do="follow" aria-pressed="${follow}">Automatisch wechseln</button><button data-do="debug">Neues Spiel</button>`;
+  return `${buttons.join('')}<button data-do="follow" aria-pressed="${follow}">Automatisch wechseln</button><button data-do="debug">Neues Spiel</button><button class="main" data-do="lab">Bildlabor</button>`;
 }
 
 let toastTimer;
@@ -255,7 +255,7 @@ function lobby() {
       <div class="teams">${teamPanel('red')}${teamPanel('blue')}</div>
       ${watching.length ? `<div class="watching"><h3>Noch ohne Team</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
-        ${choice('openWords', 'Offene Wörter im Prompt', [[false, 'Verboten'], [true, 'Erlaubt']])}
+        ${choice('openWords', 'Offene Wörter im Prompt', [[true, 'Erlaubt'], [false, 'Verboten']])}
         ${choice('shit', 'Bildqualität', [['ok', 'Mies'], ['shitty', 'Shitty'], ['worst', 'Unterirdisch']])}
         ${choice('rerolls', 'Neue Versuche pro Bild', [[0, 'Keine'], [1, '1'], [3, '3']])}
         ${choice('lang', 'Wörter', [['de', 'Deutsch'], ['en', 'Englisch']])}
@@ -280,7 +280,7 @@ function promptForm(clue) {
       <p class="hint">Englisch versteht sie besser.${state.settings.openWords ? '' : ' Offene Wörter vom Tisch sind verboten.'}</p>
       <span id="numlabel">Wie viele Wörter meinst du?</span>
       <div class="numbers" role="group" aria-labelledby="numlabel">${NUMBERS
-        .map((n) => `<button type="button" data-do="number" data-n="${n}">${showNumber(n)}</button>`).join('')}</div>
+        .map((n) => `<button type="button" data-do="number" data-n="${n}">${n}</button>`).join('')}</div>
       <button class="main">Malen lassen</button>
     </form>`;
 }
@@ -313,16 +313,16 @@ function stage() {
   if (phase === 'review') {
     if (!(myTurn && you.master)) return empty('Bild ist fertig', `${masterName} überlegt noch, ob man das zeigen kann.`) + takeOver;
     return `${picture(clue)}
-      <div class="plaque"><p class="count"><b>${showNumber(clue.number)}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'}</p>
+      <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'}</p>
         <button class="main" data-do="show">So zeigen</button>
         <button data-do="reroll">Neuer Versuch (noch ${clue.rerollsLeft})</button></div>`;
   }
   const guessing = myTurn && !you.master;
-  const left = clue.guessesLeft === null ? 'beliebig viele Versuche' : `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
+  const left = `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
   const task = guessing ? 'Tippt Karten an und deckt sie dann auf.' : `Team ${team} rät.`;
   return `${picture(clue)}
     <div class="plaque">
-      <p class="count"><b>${showNumber(clue.number)}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
+      <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
       <p>${task}</p>
       ${clue.prompt ? `<p class="hint">Dein Prompt: ${esc(clue.prompt)}</p>` : ''}
       ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>Zug beenden</button>` : ''}
@@ -358,7 +358,7 @@ function below() {
   const gallery = past.map((c) => `
     <figure class="${c.team}">
       <button class="art" data-do="zoom" aria-label="Bild vergrößern"><img src="/img/${c.image}" alt="Hinweis von Team ${TEAM[c.team]}"></button>
-      <figcaption><b>${TEAM[c.team]}, ${showNumber(c.number)}</b>
+      <figcaption><b>${TEAM[c.team]}, ${c.number}</b>
         ${c.guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('')}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</figcaption>
     </figure>`).reverse().join('');
@@ -418,7 +418,7 @@ const DO = {
   show: () => act('show'),
   reroll: () => act('reroll'),
   number: ({ n }) => {
-    number = n === 'inf' ? n : Number(n);
+    number = Number(n);
     showNumbers();
   },
   join: () => enter(false),
@@ -441,6 +441,7 @@ const DO = {
     followTurn();
   },
   debug: startDebug,
+  lab: () => openLab((path, body) => post(`/api/rooms/${session.code}/${path}`, { ...body, token: session.token }), copy),
   copy: async () => {
     const button = $('#invite [data-do=copy]');
     button.textContent = (await copy(inviteLink())) ? 'Kopiert' : 'Kopieren ging nicht';

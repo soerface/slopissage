@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, findForbidden, UNLIMITED } from '../game.js';
+import { Room, findForbidden } from '../game.js';
 import { WORDS } from '../words.js';
 
 function started(settings = {}) {
   const room = new Room('TEST');
-  Object.assign(room.settings, settings);
+  Object.assign(room.settings, { rerolls: 0, openWords: false }, settings);
   const p = {};
   for (const team of ['red', 'blue']) {
     for (const master of [true, false]) {
@@ -85,7 +85,7 @@ test('a wrong card ends the turn, passing needs one guess', () => {
 test('finding all words wins, also when the other team does it', () => {
   const g = started();
   const first = g.turn();
-  g.clue(UNLIMITED);
+  g.clue(9);
   for (let i = 0; i < 9; i++) g.room.reveal(g.guesser(), g.find(first));
   assert.equal(g.room.game.winner, first);
 
@@ -163,7 +163,7 @@ test('the same name gets an absent player back, but not a present one', () => {
 
 test('the number has to be chosen', () => {
   const g = started();
-  assert.throws(() => g.room.prompt(g.master(), 'qwertz', null), /Anzahl/);
+  for (const n of [null, undefined, 0, 10, 1.5, 'inf']) assert.throws(() => g.room.prompt(g.master(), 'qwertz', n), /Anzahl/);
 });
 
 test('open words can be allowed', () => {
