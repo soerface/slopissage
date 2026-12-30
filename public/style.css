@@ -238,7 +238,7 @@ dialog::backdrop { background: #000c; }
 @media (min-width: 801px) {
   #lab { overflow: hidden; }
   #lab form { height: 100%; }
-  #lab .controls, #lab .results { overflow-y: auto; min-height: 0; padding: 4px; }
+  #lab .controls, #lab .results { overflow-y: auto; min-height: 0; padding: 4px; grid-auto-rows: max-content; }
 }
 @media (max-width: 800px) { #lab form { grid-template-columns: minmax(0, 1fr); } }
 
