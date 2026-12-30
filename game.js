@@ -4,8 +4,8 @@ import { WORDS } from './words.js';
 
 export class GameError extends Error {}
 
-export const DEFAULT_SETTINGS = { lang: 'de', shit: 'ok', rerolls: 1, openWords: true };
-const SETTINGS = { lang: ['de', 'en'], shit: ['ok', 'shitty', 'worst'], rerolls: [0, 1, 3], openWords: [false, true] };
+export const DEFAULT_SETTINGS = { lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true };
+const SETTINGS = { lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true] };
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
 
@@ -89,7 +89,7 @@ export class Room {
     if (running && player.sawKey) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
-      if (current.online) throw new GameError(`${current.name} hat die Spielleitung schon.`);
+      if (current.online) throw new GameError(`${current.name} ist hier schon Slopkünstler.`);
       if (running) current.team = null; // back later, they can only watch
       current.master = false;
     }
@@ -135,7 +135,7 @@ export class Room {
         revealed: false,
         marks: new Set(),
       })),
-      clue: null, // { team, prompt, number, image, guesses, rerollsLeft }
+      clue: null, // { team, prompt, number, images, image (the chosen one), guesses, rerollsLeft }
       job: null,
       history: [],
       winner: null,
@@ -147,7 +147,7 @@ export class Room {
 
   missing() {
     for (const [team, label] of [['red', 'Team Rot'], ['blue', 'Team Blau']]) {
-      if (!this.master(team)) return `${label} braucht noch eine Spielleitung.`;
+      if (!this.master(team)) return `${label} braucht noch einen Slopkünstler.`;
       if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
         return `${label} braucht noch jemanden zum Raten.`;
       }
@@ -182,23 +182,23 @@ export class Room {
     }
     const g = this.game;
     const rerollsLeft = g.clue ? g.clue.rerollsLeft : this.settings.rerolls;
-    g.clue = { team: g.turn, prompt: text, number, image: null, guesses: [], rerollsLeft };
+    g.clue = { team: g.turn, prompt: text, number, images: [], image: null, guesses: [], rerollsLeft };
     return this.paint();
   }
 
   paint() {
     this.phase = 'painting';
-    this.game.job = { id: newId(), prompt: this.game.clue.prompt, shit: this.settings.shit, options: this.lab };
+    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, options: this.lab, count: this.settings.pictures, done: 0 };
     return this.game.job;
   }
 
   /** False if the game has moved on without this picture. */
-  painted(job, image) {
+  painted(job, images) {
     if (this.game?.job !== job) return false;
     this.game.job = null;
-    this.game.clue.image = image;
+    this.game.clue.images = images;
     this.phase = 'review';
-    if (!this.game.clue.rerollsLeft) this.publish();
+    if (images.length === 1 && !this.game.clue.rerollsLeft) this.publish(images[0]);
     return true;
   }
 
@@ -211,16 +211,20 @@ export class Room {
 
   reroll(player) {
     this.need(player, 'review', true);
+    if (!this.game.clue.rerollsLeft) throw new GameError('Du darfst nicht noch einmal prompten.');
     this.game.clue.rerollsLeft--;
     this.phase = 'clue'; // with the clue still there, so that the prompt can be changed
   }
 
-  show(player) {
+  show(player, index) {
     this.need(player, 'review', true);
-    this.publish();
+    const image = Number.isInteger(index) ? this.game.clue.images[index] : null;
+    if (!image) throw new GameError('Wähle erst ein Bild aus.');
+    this.publish(image);
   }
 
-  publish() {
+  publish(image) {
+    this.game.clue.image = image;
     this.game.history.push(this.game.clue);
     this.phase = 'guess';
   }
@@ -282,7 +286,7 @@ export class Room {
     if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
     if (player.team !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
     if (player.master !== master) {
-      throw new GameError(master ? 'Das darf nur die Spielleitung.' : 'Die Spielleitung rät nicht mit.');
+      throw new GameError(master ? 'Das darf nur der Slopkünstler.' : 'Slopkünstler raten nicht mit.');
     }
   }
 
@@ -305,6 +309,7 @@ export class Room {
       code: this.code,
       phase: this.phase,
       settings: this.settings,
+      lab: this.lab !== null,
       you: { id: player.id, name: player.name, team: player.team, master: player.master },
       players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
@@ -320,6 +325,7 @@ export class Room {
       turn: g.turn,
       winner: g.winner,
       reason: g.reason,
+      painting: g.job && { done: g.job.done, count: g.job.count },
       left: { red: this.left('red'), blue: this.left('blue') },
       cards: g.cards.map((c) => ({
         word: c.word,
@@ -331,6 +337,7 @@ export class Room {
       clue: g.clue && (published || ownClue)
         ? {
             image: g.clue.image,
+            images: ownClue && this.phase === 'review' ? g.clue.images : null,
             number: g.clue.number,
             guessesLeft: this.guessesLeft(),
             guessed: g.clue.guesses.length,

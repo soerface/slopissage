@@ -1,12 +1,11 @@
 // The picture lab of the debug mode: tries out options of the image model, see painter.js.
 
 const PRESETS = {
-  Mies: { size: 256 },
-  Shitty: { size: 192 },
-  Unterirdisch: { size: 128 },
+  Gut: { size: 512, steps: 4 },
+  Mies: { size: 448, steps: 2 },
+  Unterirdisch: { size: 384, cfg: 2 },
+  'Sehr klein': { size: 128 },
   'MS Paint': { size: 384, suffix: 'terrible ms paint drawing' },
-  'Volle Auflösung': { size: 512 },
-  'Volle Auflösung, 4 Schritte': { size: 512, steps: 4 },
 };
 const BASE = { size: 256, steps: 1, cfg: 1 };
 const SAMPLERS = ['euler', 'euler_a', 'heun', 'dpm2', 'dpm++2s_a', 'dpm++2m', 'dpm++2mv2', 'ipndm', 'ipndm_v', 'lcm',
@@ -115,7 +114,7 @@ export function openLab(postToRoom, copyText) {
   copy = copyText;
   if (!form()) {
     dialog.innerHTML = HTML;
-    write(BASE);
+    write({ ...BASE, ...PRESETS.Mies });
     form().addEventListener('input', changed);
     form().addEventListener('submit', (event) => {
       event.preventDefault();

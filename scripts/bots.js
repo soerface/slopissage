@@ -42,7 +42,7 @@ async function bot(name) {
     const { phase, game, you } = latest;
     if (!game || you.team !== game.turn) return;
     if (you.master && phase === 'clue') act('prompt', { prompt: pick(PROMPTS), number: 1 + Math.floor(Math.random() * 3) });
-    if (you.master && phase === 'review') act('show');
+    if (you.master && phase === 'review') act('show', { picture: 0 });
     if (!you.master && phase === 'guess') {
       if (game.clue.guessed && Math.random() < 0.3) return act('pass');
       const open = game.cards.map((c, i) => (c.revealed ? -1 : i)).filter((i) => i >= 0);

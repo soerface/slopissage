@@ -102,11 +102,14 @@ main { padding: clamp(.75rem, 2.5vw, 2rem); max-width: 1400px; margin: auto; }
 .home { max-width: 420px; margin: 4vh auto; display: grid; gap: 1.5rem; }
 .title { background: var(--ivory); color: var(--ink); text-align: center; padding: 2.2rem 1rem; }
 .title h1 { font-size: 2.5rem; }
-.title p { font: 700 1.6rem/1.2 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', cursive; color: var(--red); rotate: -3deg; }
+.title p { font: 700 1.3rem/1.2 'Comic Sans MS', 'Comic Neue', 'Chalkboard SE', cursive; color: var(--red); rotate: -3deg; }
 .home label { display: grid; gap: .3rem; }
 .home .or { text-align: center; color: var(--ink-soft); }
 #code { text-transform: uppercase; }
-.how { text-align: center; opacity: .85; text-wrap: pretty; }
+.rules summary { cursor: pointer; font: 600 1.15rem/1.6 var(--serif); }
+.rules h3 { margin-top: .9rem; opacity: 1; }
+.rules > p { margin-top: .4rem; }
+.rules ol { padding-left: 1.3rem; display: grid; gap: .35rem; margin-top: .4rem; }
 
 /* lobby */
 .lobby { max-width: 860px; margin: auto; display: grid; gap: 1.25rem; }
@@ -125,13 +128,21 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 .choice button { flex: 1; padding: .4rem .5rem; border-radius: 0; margin-left: -1px; font-size: .92rem; }
 .choice button:first-child { border-radius: 4px 0 0 4px; margin: 0; }
 .choice button:last-child { border-radius: 0 4px 4px 0; }
-.choice [aria-pressed=true] { background: var(--wall); color: #fff; border-color: var(--wall); }
+.choice [aria-pressed=true], .choice [aria-pressed=true]:hover:not(:disabled) { background: var(--wall); color: #fff; border-color: var(--wall); }
 .go { text-align: center; display: grid; gap: .6rem; justify-items: center; }
 .go .main { font-size: 1.15rem; padding: .7rem 2.2rem; }
 
 /* playing */
 [data-screen=play] main { display: grid; gap: clamp(1rem, 2vw, 2rem); grid-template-columns: minmax(260px, 24rem) minmax(0, 1fr); align-items: start; }
 #stage { display: grid; gap: 1rem; }
+#options { grid-column: 1 / -1; }
+#options dl { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; font-size: .88rem; }
+#options div { display: flex; gap: .4rem; }
+#options dt { opacity: .75; }
+#options dd { margin: 0; font-weight: 650; }
+.picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #6b4c14; }
+.picks .art { cursor: pointer; position: relative; }
+.picks .art[aria-pressed=true]::after { content: ''; position: absolute; inset: 0; border: 6px solid var(--ivory); box-shadow: inset 0 0 0 4px var(--blue); }
 #below { grid-column: 1 / -1; display: grid; gap: 1rem; }
 .count { font-size: 1.1rem; }
 .count b { font: 700 2.4rem/1 var(--serif); margin-right: .15rem; }
@@ -139,16 +150,16 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 .result { border-top: 8px solid; }
 .result.red { border-color: var(--red); }
 .result.blue { border-color: var(--blue); }
-.numbers { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+.numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .numbers button { padding: 0; font-size: 1.1rem; font-weight: 650; }
-.numbers [aria-pressed=true], .numbers [aria-pressed=true]:hover { background: var(--wall); color: #fff; border-color: var(--wall); }
+.numbers [aria-pressed=true], .numbers [aria-pressed=true]:hover:not(:disabled) { background: var(--wall); color: #fff; border-color: var(--wall); }
 
 .cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, .8vw, 12px); }
 .card { position: relative; aspect-ratio: 3 / 2; container-type: inline-size; }
 .face {
   width: 100%; height: 100%; min-height: 0; padding: 2px; border-radius: 4px;
   display: grid; place-content: center; justify-items: center; text-align: center;
-  background: var(--ivory); color: var(--ink); border: 1px solid #b8a985; box-shadow: 0 2px 5px #0005;
+  background: var(--ivory); color: var(--ink); border: 2px solid #b8a985; box-shadow: 0 2px 5px #0005;
 }
 .word { font-weight: 650; font-size: clamp(10px, 14.5cqi, 24px); line-height: 1.1; }
 .word.medium { font-size: clamp(9px, 12.5cqi, 21px); }
@@ -159,17 +170,16 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft);
 }
 .marked .face { box-shadow: 0 0 0 3px var(--gold); }
-.marked .word { translate: 0 -30%; }
 .flip {
-  position: absolute; inset: auto 4px 4px; min-height: 0; height: 38%; padding: 0;
-  font-size: clamp(9px, 9.5cqi, 15px); font-weight: 650; background: var(--gold); border-color: var(--gold-dark);
+  position: absolute; inset: auto 4px 4px; min-height: 0; height: 30%; padding: 0;
+  font-size: clamp(9px, 9.5cqi, 15px); line-height: 1; font-weight: 650; background: var(--gold); border-color: var(--gold-dark);
 }
 /* the key, for those who may see it: a coloured edge and a light tint */
 .card.red { --kind: var(--red); --tint: #f3cfc6; }
 .card.blue { --kind: var(--blue); --tint: #c9dcf0; }
 .card.neutral { --kind: #a08c66; --tint: #e6dbc2; }
 .card.black { --kind: var(--black); --tint: #8d877b; }
-.keyed .card:not(.revealed) .face { background: var(--tint); border: 2px solid var(--kind); border-bottom-width: clamp(5px, 9cqi, 14px); }
+.keyed .card:not(.revealed) .face { background: var(--tint); border-color: var(--kind); box-shadow: inset 0 calc(-1 * clamp(4px, 8cqi, 12px)) var(--kind), 0 2px 5px #0005; }
 .keyed .card.black:not(.revealed) .face { background: var(--black); color: #fff; }
 .revealed .face { background: var(--kind); color: #fff; border-color: transparent; box-shadow: inset 0 2px 8px #0006; }
 .revealed.neutral .face { background: #b9a883; color: var(--ink); }
@@ -247,6 +257,8 @@ dialog::backdrop { background: #000c; }
   /* picture and label side by side, so that the board fits below them */
   #stage:has(img) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: start; }
   #stage .frame { width: min(100%, 34vh); margin: auto; padding: 12px; }
+  #stage:has(.picks) { grid-template-columns: minmax(0, 1fr); }
+  #stage:has(.picks) .frame { width: min(100%, 60vh); }
   #stage .blank { padding: .5rem; }
   #stage .plaque { padding: .7rem; gap: .5rem; }
   .card { aspect-ratio: 5 / 4; }

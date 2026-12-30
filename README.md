@@ -1,8 +1,8 @@
 # Slopissage
 
-Ein Wortratespiel, bei dem der Hinweis ein schlechtes KI-Bild ist: Die Spielleitung schreibt statt eines Wortes
-einen Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges, und das Team sieht nur das Bild und
-die Anzahl der gemeinten Wörter.
+Ein Wortratespiel, bei dem der Hinweis ein schlechtes KI-Bild ist: Der Slopkünstler schreibt einen
+Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges, und das Team sieht nur das Bild und die
+Anzahl der gemeinten Wörter.
 
 ## Starten
 
@@ -26,16 +26,16 @@ Tests: `npm test`.
 
 ## Regeln
 
-25 Wörter, 9 für das Team, das anfängt, 8 für das andere, 7 neutrale, 1 schwarze
-Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Anders oder ergänzt:
+Ausführlich auf der Startseite. Kurz: 25 Wörter, 9 für das Team, das anfängt, 8 für das andere, 7 neutrale, 1 schwarze
+Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Außerdem:
 
 - Offene Wörter dürfen im Prompt stehen. In der Lobby lässt sich das verbieten, dann deutsch und englisch.
 - Die Prompts bleiben geheim und werden am Ende bei allen Bildern aufgelöst.
-- Einstellbar: wie schlecht die Bilder sind, und ob die Spielleitung ein Bild vorher sehen und neu
-  malen lassen darf (normalerweise einmal).
+- Einstellbar: wie schlecht die Bilder sind, wie viele es pro Prompt gibt (der Slopkünstler sucht eins
+  aus), und wie oft man neu prompten darf (normalerweise einmal).
 - Niemand kann ein laufendes Spiel abbrechen. Wer rausfliegt, kommt über den Link zurück auf den
   eigenen Platz, auch auf einem anderen Gerät mit demselben Namen.
-- Verschwindet eine Spielleitung, kann jemand aus dem Team übernehmen. Wer die Farben gesehen hat,
+- Verschwindet ein Slopkünstler, kann jemand aus dem Team übernehmen. Wer die Farben gesehen hat,
   darf in der Runde nicht mehr raten.
 
 ## Aufbau
@@ -64,11 +64,9 @@ Gemessen am 30.12.2026 auf dem Laptop (i7-12700H), ein Schritt, ohne Laden des M
 | Intel Iris Xe (`vulkan0`) | 2,3 s (erster Lauf) | 8 s (erster Lauf) |
 | CPU | 35 s | 158 s |
 
-Bei 512 px sind die Bilder zu gut. Deshalb malt das Spiel absichtlich viel zu klein: „Mies“ 256,
-„Shitty“ 192 und „Unterirdisch“ 128 px. Bei 64 px haben sie nichts mehr mit dem Prompt zu tun.
-
-Voreingestellt ist „Mies“. Was andere Größen, Schritte, CFG-Werte und Stil-Zusätze bewirken, bei gleichem
-Prompt und Seed:
+Die Qualitätsstufen stehen in `painter.js`: „Gut“ 512 px und 4 Schritte, „Mies“ (Standard) 448 px und
+2 Schritte, „Unterirdisch“ 384 px, 1 Schritt und CFG 2. Was die Parameter bewirken, bei gleichem Prompt
+und Seed:
 
 ![Vergleich der Parameter](docs/bildparameter.jpg)
 

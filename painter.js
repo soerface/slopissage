@@ -8,12 +8,11 @@ const PAINTER = process.env.PAINTER ?? 'sd';
 const SD_URL = process.env.SD_URL ?? 'http://127.0.0.1:7861';
 const TIMEOUT = 180_000;
 
-// SD-Turbo was made for 512 pixels and falls apart below: at 192 things are recognizable but wrong,
-// at 128 hardly, and at 64 the picture has nothing to do with the prompt any more.
+// SD-Turbo was made for 512 pixels, 1 to 4 steps and a cfg of 1. The further away, the worse.
 export const LEVELS = {
-  ok: { size: 256, steps: 1 },
-  shitty: { size: 192, steps: 1 },
-  worst: { size: 128, steps: 1 },
+  good: { size: 512, steps: 4, cfg: 1 },
+  bad: { size: 448, steps: 2, cfg: 1 },
+  worst: { size: 384, steps: 1, cfg: 2 },
 };
 
 const SAMPLERS = ['euler', 'euler_a', 'heun', 'dpm2', 'dpm++2s_a', 'dpm++2m', 'dpm++2mv2', 'ipndm', 'ipndm_v', 'lcm',

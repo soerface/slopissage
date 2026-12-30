@@ -45,13 +45,25 @@ function dropImages(room) {
 }
 
 async function paintJob(room, job) {
-  try {
-    const picture = await paint(job.prompt, job.options ?? LEVELS[job.shit]);
-    const id = randomBytes(16).toString('base64url');
-    if (!room.painted(job, id)) return;
-    images.set(id, { ...picture, code: room.code });
-  } catch (error) {
-    console.error('painting failed:', error.message, error.cause?.code ?? '');
+  const options = job.options ?? LEVELS[job.quality];
+  const ids = [];
+  for (let i = 0; i < job.count; i++) {
+    try {
+      // A fixed seed from the lab would paint the same picture again.
+      const picture = await paint(job.prompt, options.seed === undefined ? options : { ...options, seed: options.seed + i });
+      const id = randomBytes(16).toString('base64url');
+      images.set(id, { ...picture, code: room.code });
+      ids.push(id);
+    } catch (error) {
+      console.error('painting failed:', error.message, error.cause?.code ?? '');
+      break; // go on with those that worked
+    }
+    job.done++;
+    if (job.done < job.count) broadcast(room);
+  }
+  if (ids.length) {
+    room.painted(job, ids);
+  } else {
     if (!room.paintFailed(job)) return;
     const master = room.master(room.game.turn);
     for (const [res, player] of streams.get(room.code) ?? []) {
@@ -72,7 +84,7 @@ const ACTIONS = {
   lobby: (room, player) => room.toLobby(player),
   prompt: (room, player, { prompt, number }) => void paintJob(room, room.prompt(player, prompt, number)),
   reroll: (room, player) => room.reroll(player),
-  show: (room, player) => room.show(player),
+  show: (room, player, { picture }) => room.show(player, picture),
   mark: (room, player, { card }) => room.mark(player, card),
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),

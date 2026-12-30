@@ -24,7 +24,7 @@ function started(settings = {}) {
     guesser: () => p[turn()],
     find: (kind) => room.game.cards.findIndex((c) => c.kind === kind && !c.revealed),
     clue(number = 2) {
-      room.painted(room.prompt(this.master(), 'qwertz', number), 'img');
+      room.painted(room.prompt(this.master(), 'qwertz', number), ['img']);
     },
   };
 }
@@ -101,9 +101,9 @@ test('only the right people may act', () => {
   const g = started();
   const waiting = g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster;
   assert.throws(() => g.room.prompt(waiting, 'x', 1), /nicht dran/);
-  assert.throws(() => g.room.prompt(g.guesser(), 'x', 1), /Spielleitung/);
+  assert.throws(() => g.room.prompt(g.guesser(), 'x', 1), /Slopkünstler/);
   g.clue();
-  assert.throws(() => g.room.reveal(g.master(), 0), /rät nicht/);
+  assert.throws(() => g.room.reveal(g.master(), 0), /raten nicht/);
   assert.throws(() => g.room.reveal(g.watcher, 0), /nicht dran/);
 });
 
@@ -124,10 +124,24 @@ test('rerolls hide the picture until it is shown', () => {
   g.clue();
   assert.equal(g.room.phase, 'review');
   assert.equal(g.room.view(g.guesser()).game.clue, null);
+  assert.throws(() => g.room.show(g.master(), 1), /Bild/);
   g.room.reroll(g.master());
   g.clue();
   assert.equal(g.room.phase, 'guess');
   assert.equal(g.room.game.history.length, 1);
+});
+
+test('only the chosen one of several pictures gets out', () => {
+  const g = started({ pictures: 2 });
+  const job = g.room.prompt(g.master(), 'qwertz', 1);
+  assert.equal(job.count, 2);
+  g.room.painted(job, ['first', 'second']);
+  assert.equal(g.room.phase, 'review');
+  assert.deepEqual(g.room.view(g.master()).game.clue.images, ['first', 'second']);
+  assert.throws(() => g.room.reroll(g.master()), /nicht noch einmal/);
+  g.room.show(g.master(), 1);
+  const json = JSON.stringify(g.room.view(g.guesser()));
+  assert.ok(json.includes('second') && !json.includes('first'));
 });
 
 test('a picture for an abandoned game is dropped, a failed one can be retried', () => {
@@ -139,7 +153,7 @@ test('a picture for an abandoned game is dropped, a failed one can be retried', 
   const second = g.room.prompt(g.master(), 'qwertz', 1);
   g.room.end('red', 'words');
   g.room.toLobby(g.p.red);
-  assert.equal(g.room.painted(second, 'img'), false);
+  assert.equal(g.room.painted(second, ['img']), false);
   assert.equal(g.room.phase, 'lobby');
 });
 

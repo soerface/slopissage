@@ -17,6 +17,7 @@ let state = null;
 let session = null; // { code, token }
 let stream = null;
 let number = null; // chosen anew for every prompt
+let chosen = null; // which of several pictures to show
 let busy = false;
 
 // --- talking to the server ---
@@ -109,9 +110,9 @@ async function enter(create) {
 // --- debug mode: open /#debug to play all roles of a running game in one tab ---
 
 const PUPPETS = [
-  ['Rot promptet', 'red', true], ['Rot rät', 'red', false],
-  ['Blau promptet', 'blue', true], ['Blau rät', 'blue', false],
-  ['Zuschauer', null, false],
+  ['Rita', 'red', true, 'Rot promptet'], ['Ralf', 'red', false, 'Rot rät'],
+  ['Berta', 'blue', true, 'Blau promptet'], ['Bernd', 'blue', false, 'Blau rät'],
+  ['Zoe', null, false, 'Zuschauer'],
 ];
 let puppets = null; // their tokens, in the order of PUPPETS
 let follow = true; // always show whoever has to act
@@ -141,7 +142,7 @@ function followTurn() {
 }
 
 function debugBar() {
-  const buttons = PUPPETS.map(([name], i) => `<button data-do="puppet" data-index="${i}" aria-pressed="${puppets[i] === session?.token}">${name}</button>`);
+  const buttons = PUPPETS.map(([, , , label], i) => `<button data-do="puppet" data-index="${i}" aria-pressed="${puppets[i] === session?.token}">${label}</button>`);
   return `${buttons.join('')}<button data-do="follow" aria-pressed="${follow}">Automatisch wechseln</button><button data-do="debug">Neues Spiel</button><button class="main" data-do="lab">Bildlabor</button>`;
 }
 
@@ -170,13 +171,16 @@ function render(before) {
   document.body.classList.toggle('debugging', Boolean(puppets));
   put('#debug', puppets ? debugBar() : '');
   if (!['clue', 'painting', 'review'].includes(state?.phase)) number = null;
+  if (state?.phase !== 'review') chosen = null;
   put('#top', state ? topBar() : '');
   if (screen === 'home') put('#main', home());
   if (screen === 'lobby') put('#main', lobby());
   if (screen === 'play') {
-    put('#main', '<section id="stage"></section><section id="board"></section><section id="below"></section>');
+    put('#main', '<section id="stage"></section><section id="board"></section><section id="options" aria-label="Einstellungen"></section><section id="below"></section>');
     put('#stage', stage());
     showNumbers();
+    showChosen();
+    put('#options', settingsBar());
     put('#board', board(before));
     put('#below', below());
   }
@@ -184,7 +188,7 @@ function render(before) {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = !you.team ? 'schaut zu' : you.master ? `Spielleitung ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
+  const role = !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
   return `
     <header>
       <button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>
@@ -204,7 +208,7 @@ function home() {
   const name = esc(localStorage.getItem(`name-${slot}`) ?? '');
   return `
     <div class="home">
-      <div class="frame"><div class="title"><h1>Slopissage</h1><p>Shitty Pictures</p></div></div>
+      <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">Zurück in Raum ${last}</button>` : ''}
       <form class="plaque" data-form="${invited ? 'join' : 'create'}">
         <label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>
@@ -216,8 +220,26 @@ function home() {
              <div class="row"><input id="code" maxlength="4" placeholder="Code" aria-label="Raumcode" autocomplete="off" autocapitalize="characters">
              <button type="button" data-do="join">Beitreten</button></div>`}
       </form>
-      <p class="how">Die Spielleitung gibt kein Wort als Hinweis, sondern füttert eine schlechte Bild-KI mit einem Prompt.
-        Das Team sieht nur das Bild und die Anzahl. Viel Glück.</p>
+      <details class="plaque rules"><summary>Spielregeln</summary>
+        <p>Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.</p>
+        <h3>Die Teams</h3>
+        <p>Jedes Team hat einen Slopkünstler, alle anderen raten. Nur die Slopkünstler sehen, welche Karte wem gehört:
+          9 dem Team, das anfängt, 8 dem anderen, 7 sind neutral und eine ist schwarz.</p>
+        <h3>Ein Zug</h3>
+        <ol>
+          <li>Der Slopkünstler schreibt einen Prompt, der zu möglichst vielen eigenen Wörtern passt, und wählt deren Anzahl.</li>
+          <li>Die Bild-KI malt. Gibt es mehrere Bilder, sucht der Slopkünstler eins aus.</li>
+          <li>Das Team sieht nur das Bild und die Anzahl, nicht den Prompt, und deckt nacheinander Karten auf.
+            Eine muss es sein, höchstens eine mehr als die Anzahl.</li>
+          <li>Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.</li>
+        </ol>
+        <h3>Das Ende</h3>
+        <p>Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort.
+          Danach werden alle Prompts verraten.</p>
+        <h3>Einstellungen</h3>
+        <p>In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten
+          darf und ob Wörter vom Tisch im Prompt stehen dürfen.</p>
+      </details>
     </div>`;
 }
 
@@ -233,7 +255,7 @@ function teamPanel(team) {
   return `
     <section class="team ${team}">
       <h2>Team ${TEAM[team]}</h2>
-      <h3>Spielleitung</h3>
+      <h3>Slopkünstler</h3>
       <ul>${master ? person(master) : '<li class="empty">noch frei</li>'}</ul>
       ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">Ich prompte</button>` : ''}
       <h3>Rät mit</h3>
@@ -248,6 +270,22 @@ function choice(key, label, options) {
     .join('')}</div></fieldset>`;
 }
 
+const SETTINGS = {
+  quality: ['Bildqualität', [['good', 'Gut'], ['bad', 'Mies'], ['worst', 'Unterirdisch']]],
+  pictures: ['Bilder pro Prompt', [[1, '1'], [2, '2'], [4, '4']]],
+  rerolls: ['Neu prompten, wenn nichts taugt', [[0, 'Nie'], [1, '1-mal'], [3, '3-mal']]],
+  openWords: ['Offene Wörter im Prompt', [[true, 'Erlaubt'], [false, 'Verboten']]],
+  lang: ['Wörter', [['de', 'Deutsch'], ['en', 'Englisch']]],
+};
+
+/** The settings of the running game, read-only. */
+function settingsBar() {
+  return `<dl>${Object.entries(SETTINGS).map(([key, [label, options]]) => {
+    const text = key === 'quality' && state.lab ? 'Bildlabor' : options.find(([value]) => value === state.settings[key])[1];
+    return `<div><dt>${label}</dt><dd>${text}</dd></div>`;
+  }).join('')}</dl>`;
+}
+
 function lobby() {
   const watching = state.players.filter((p) => !p.team);
   return `
@@ -255,10 +293,7 @@ function lobby() {
       <div class="teams">${teamPanel('red')}${teamPanel('blue')}</div>
       ${watching.length ? `<div class="watching"><h3>Noch ohne Team</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
-        ${choice('openWords', 'Offene Wörter im Prompt', [[true, 'Erlaubt'], [false, 'Verboten']])}
-        ${choice('shit', 'Bildqualität', [['ok', 'Mies'], ['shitty', 'Shitty'], ['worst', 'Unterirdisch']])}
-        ${choice('rerolls', 'Neue Versuche pro Bild', [[0, 'Keine'], [1, '1'], [3, '3']])}
-        ${choice('lang', 'Wörter', [['de', 'Deutsch'], ['en', 'Englisch']])}
+        ${Object.entries(SETTINGS).map(([key, [label, options]]) => choice(key, label, options)).join('')}
       </div>
       <div class="go">
         <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>Spiel starten</button>
@@ -293,9 +328,9 @@ function stage() {
   const team = TEAM[game.turn];
   const myTurn = you.team === game.turn;
   const master = players.find((p) => p.team === game.turn && p.master);
-  const masterName = esc(master?.name ?? 'Die Spielleitung');
+  const masterName = esc(master?.name ?? 'Der Slopkünstler');
   const takeOver = !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
-    ? `<div class="plaque"><p>${masterName} ist gerade weg.</p><button data-do="sit" data-team="${game.turn}" data-master="1">Spielleitung übernehmen</button></div>` : '';
+    ? `<div class="plaque"><p>${masterName} ist gerade weg.</p><button data-do="sit" data-team="${game.turn}" data-master="1">Als Slopkünstler übernehmen</button></div>` : '';
 
   if (phase === 'over') {
     const why = game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.';
@@ -308,14 +343,20 @@ function stage() {
     return empty(`Team ${team} ist dran`, `${masterName} denkt sich einen Prompt aus.`) + takeOver;
   }
   if (phase === 'painting') {
-    return `<div class="frame"><div class="blank painting"><i></i><strong>Die KI malt</strong><span>Erwartet nicht zu viel.</span></div></div>`;
+    return `<div class="frame"><div class="blank painting"><i></i><strong>Die KI malt</strong><span>${game.painting?.count > 1 ? `Bild ${game.painting.done + 1} von ${game.painting.count}` : 'Erwartet nicht zu viel.'}</span></div></div>`;
   }
   if (phase === 'review') {
     if (!(myTurn && you.master)) return empty('Bild ist fertig', `${masterName} überlegt noch, ob man das zeigen kann.`) + takeOver;
-    return `${picture(clue)}
+    const several = clue.images.length > 1;
+    const pictures = several
+      ? `<div class="frame"><div class="picks" role="group" aria-label="Bilder zur Auswahl">${clue.images
+          .map((id, i) => `<button class="art" data-do="choose" data-pick="${i}"><img src="/img/${id}" alt="Bild ${i + 1}"></button>`).join('')}</div></div>`
+      : picture({ image: clue.images[0] });
+    return `${pictures}
       <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'}</p>
-        <button class="main" data-do="show">So zeigen</button>
-        <button data-do="reroll">Neuer Versuch (noch ${clue.rerollsLeft})</button></div>`;
+        ${several ? '<p>Welches Bild soll dein Team sehen?</p>' : ''}
+        <button class="main" data-do="show">${several ? 'Dieses zeigen' : 'So zeigen'}</button>
+        ${clue.rerollsLeft ? `<button data-do="reroll">Neu prompten (noch ${clue.rerollsLeft}-mal)</button>` : ''}</div>`;
   }
   const guessing = myTurn && !you.master;
   const left = `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
@@ -372,6 +413,13 @@ function showNumbers() {
   for (const button of document.querySelectorAll('[data-n]')) button.setAttribute('aria-pressed', button.dataset.n === String(number));
 }
 
+function showChosen() {
+  const picks = [...document.querySelectorAll('[data-pick]')];
+  for (const pick of picks) pick.setAttribute('aria-pressed', Number(pick.dataset.pick) === chosen);
+  const show = document.querySelector('[data-do=show]');
+  if (show) show.disabled = picks.length > 0 && chosen === null;
+}
+
 const inviteLink = () => `${location.origin}/#${session.code}`;
 
 async function copy(text) {
@@ -415,7 +463,11 @@ const DO = {
   mark: ({ card }) => act('mark', { card: Number(card) }),
   reveal: ({ card }) => act('reveal', { card: Number(card) }),
   pass: () => act('pass'),
-  show: () => act('show'),
+  show: () => act('show', { picture: chosen ?? 0 }),
+  choose: ({ pick }) => {
+    chosen = Number(pick);
+    showChosen();
+  },
   reroll: () => act('reroll'),
   number: ({ n }) => {
     number = Number(n);
