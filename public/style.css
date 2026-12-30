@@ -266,6 +266,8 @@ dialog::backdrop { background: #000c; }
   header .quiet { padding: .5rem .25rem; font-size: .9rem; }
 }
 @media (max-width: 480px) {
+  header { flex-wrap: nowrap; }
+  .me { min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
   header .score small, .code small { display: none; }
   .teams { gap: .5rem; }
   .team { padding: .7rem; }
