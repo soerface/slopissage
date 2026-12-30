@@ -16,6 +16,9 @@ Allein ausprobieren: Raum öffnen, dann besetzen Bots die freien Plätze:
 
     node scripts/bots.js ABCD
 
+Oder `http://localhost:8765/#debug` öffnen: ein laufendes Spiel, in dem man alle Rollen in einem Tab
+spielt, mit einer Leiste zum Wechseln.
+
 Oder mehrere Tabs mit `?p=2`, `?p=3`, … öffnen, jeder ist dann eine eigene Person.
 
 Tests: `npm test`.
@@ -25,10 +28,12 @@ Tests: `npm test`.
 25 Wörter, 9 für das Team, das anfängt, 8 für das andere, 7 neutrale, 1 schwarze
 Karte. Geraten werden darf bis zur Anzahl plus eins, bei 0 und ∞ beliebig oft. Anders oder ergänzt:
 
-- Offene Wörter dürfen nicht im Prompt stehen, weder deutsch noch englisch.
+- Offene Wörter dürfen nicht im Prompt stehen, weder deutsch noch englisch (in der Lobby abschaltbar).
 - Die Prompts bleiben geheim und werden am Ende bei allen Bildern aufgelöst.
 - Einstellbar: wie schlecht die Bilder sind, und ob die Spielleitung ein Bild vorher sehen und neu
   malen lassen darf (normalerweise nicht, es wird sofort gezeigt).
+- Niemand kann ein laufendes Spiel abbrechen. Wer rausfliegt, kommt über den Link zurück auf den
+  eigenen Platz, auch auf einem anderen Gerät mit demselben Namen.
 - Verschwindet eine Spielleitung, kann jemand aus dem Team übernehmen. Wer die Farben gesehen hat,
   darf in der Runde nicht mehr raten.
 
@@ -40,7 +45,7 @@ Karte. Geraten werden darf bis zur Anzahl plus eins, bei 0 und ∞ beliebig oft.
 | `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume im Speicher |
 | `painter.js` | Prompt → Bild, Qualitätsstufen |
 | `words.js` | Wortliste deutsch/englisch |
-| `public/` | Oberfläche, ohne Build-Schritt |
+| `public/` | Oberfläche, ohne Build-Schritt (`vendor/qrcode.mjs`: qrcode-generator 2.0.4, MIT) |
 
 Keine Abhängigkeiten. Räume überleben keinen Neustart des Servers.
 

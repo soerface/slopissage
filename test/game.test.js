@@ -137,9 +137,39 @@ test('a picture for an abandoned game is dropped, a failed one can be retried', 
   g.room.paintFailed(job);
   assert.equal(g.room.phase, 'clue');
   const second = g.room.prompt(g.master(), 'qwertz', 1);
-  g.room.toLobby();
+  g.room.end('red', 'words');
+  g.room.toLobby(g.p.red);
   assert.equal(g.room.painted(second, 'img'), false);
   assert.equal(g.room.phase, 'lobby');
+});
+
+test('nobody can stop a running game, watchers not even a finished one', () => {
+  const g = started();
+  for (const player of [g.watcher, g.p.red, g.p.redMaster]) assert.throws(() => g.room.toLobby(player), /läuft noch/);
+  g.clue();
+  g.room.reveal(g.guesser(), g.find('black'));
+  assert.throws(() => g.room.toLobby(g.watcher), /Teams/);
+  g.room.toLobby(g.p.blue);
+  assert.equal(g.room.phase, 'lobby');
+});
+
+test('the same name gets an absent player back, but not a present one', () => {
+  const g = started();
+  const [token] = [...g.room.players].find(([, p]) => p === g.p.red);
+  assert.throws(() => g.room.join('red false'), /schon/);
+  g.p.red.online = 0;
+  assert.equal(g.room.join('Red False'), token);
+});
+
+test('the number has to be chosen', () => {
+  const g = started();
+  assert.throws(() => g.room.prompt(g.master(), 'qwertz', null), /Anzahl/);
+});
+
+test('open words can be allowed', () => {
+  const g = started({ openWords: true });
+  g.room.prompt(g.master(), g.room.game.cards[0].word, 1);
+  assert.equal(g.room.phase, 'painting');
 });
 
 test('open words are forbidden in both languages', () => {

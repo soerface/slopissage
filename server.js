@@ -13,6 +13,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/vendor/qrcode.mjs': ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
 
@@ -67,7 +68,7 @@ const ACTIONS = {
     room.start();
     dropImages(room);
   },
-  lobby: (room) => room.toLobby(),
+  lobby: (room, player) => room.toLobby(player),
   prompt: (room, player, { prompt, number }) => void paintJob(room, room.prompt(player, prompt, number)),
   reroll: (room, player) => room.reroll(player),
   show: (room, player) => room.show(player),
@@ -136,7 +137,8 @@ async function handle(req, res) {
   room.touched = Date.now();
 
   if (match[2] === 'join' && req.method === 'POST') {
-    const token = room.join((await readJson(req)).name);
+    const { name, puppet } = await readJson(req);
+    const token = room.join(name, puppet === true);
     broadcast(room);
     return reply(res, 200, { code: room.code, token });
   }

@@ -5,8 +5,8 @@ import { WORDS } from './words.js';
 export class GameError extends Error {}
 
 export const UNLIMITED = 'inf';
-export const DEFAULT_SETTINGS = { lang: 'de', shit: 'shitty', rerolls: 0 };
-const SETTINGS = { lang: ['de', 'en'], shit: ['ok', 'shitty', 'worst'], rerolls: [0, 1, 3] };
+export const DEFAULT_SETTINGS = { lang: 'de', shit: 'ok', rerolls: 0, openWords: false };
+const SETTINGS = { lang: ['de', 'en'], shit: ['ok', 'shitty', 'worst'], rerolls: [0, 1, 3], openWords: [false, true] };
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
 
@@ -52,15 +52,21 @@ export class Room {
     this.touched = Date.now();
   }
 
-  join(name) {
+  /**
+   * Returns the player's token. Whoever comes back without theirs (another device or browser) gets
+   * the old seat by giving the same name. `puppet`: always counts as present, for the debug mode.
+   */
+  join(name, puppet = false) {
     const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!clean) throw new GameError('Bitte gib einen Namen ein.');
-    if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
-    if ([...this.players.values()].some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
-      throw new GameError('Den Namen gibt es hier schon.');
+    const same = [...this.players].find(([, p]) => p.name.toLowerCase() === clean.toLowerCase());
+    if (same) {
+      if (same[1].online) throw new GameError('Den Namen gibt es hier schon.');
+      return same[0];
     }
+    if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
     const token = newId();
-    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0 });
+    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: puppet ? 1 : 0 });
     return token;
   }
 
@@ -144,7 +150,9 @@ export class Room {
     return null;
   }
 
-  toLobby() {
+  toLobby(player) {
+    if (this.phase !== 'over') throw new GameError('Das Spiel läuft noch.');
+    if (!player.team) throw new GameError('Das entscheiden die Teams.');
     this.phase = 'lobby';
     this.game = null;
   }
@@ -157,10 +165,11 @@ export class Room {
     const text = String(prompt ?? '').replace(/\s+/g, ' ').trim();
     if (!text) throw new GameError('Schreib erst einen Prompt.');
     if (text.length > MAX_PROMPT) throw new GameError(`Höchstens ${MAX_PROMPT} Zeichen.`);
+    if (number === null || number === undefined) throw new GameError('Wähle noch die Anzahl der Wörter.');
     if (number !== UNLIMITED && !(Number.isInteger(number) && number >= 0 && number <= 9)) {
       throw new GameError('Die Anzahl muss zwischen 0 und 9 liegen.');
     }
-    const open = this.game.cards.filter((c) => !c.revealed);
+    const open = this.settings.openWords ? [] : this.game.cards.filter((c) => !c.revealed);
     for (const card of open) {
       if (findForbidden(text, [card.word, ...card.forbidden])) {
         throw new GameError(`„${card.word}“ liegt noch aus und darf nicht im Prompt stehen.`);

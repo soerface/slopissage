@@ -1,3 +1,5 @@
+import qrcode from './vendor/qrcode.mjs';
+
 const $ = (selector) => document.querySelector(selector);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TEAM = { red: 'Rot', blue: 'Blau' };
@@ -7,13 +9,14 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ?p=2 gives a tab its own player, to try the game alone in several tabs.
 const slot = new URLSearchParams(location.search).get('p') ?? '';
+const lastRoom = `room-${slot}`;
 const tokenKey = (code) => `token-${code}-${slot}`;
 const roomInUrl = () => (/^#([A-Za-z]{4})$/.exec(location.hash)?.[1] ?? '').toUpperCase();
 
 let state = null;
 let session = null; // { code, token }
 let stream = null;
-let number = 2;
+let number = null; // chosen anew for every prompt
 let busy = false;
 
 // --- talking to the server ---
@@ -51,6 +54,7 @@ function connect(code, token) {
     const before = state;
     state = JSON.parse(event.data);
     render(before);
+    followTurn();
   });
   stream.addEventListener('problem', (event) => toast(JSON.parse(event.data)));
   stream.onerror = () => {
@@ -69,6 +73,7 @@ async function reconnect(failed) {
     if (stream !== failed) return;
     if (error.status === 403 || error.status === 404) {
       localStorage.removeItem(tokenKey(code));
+      if (localStorage.getItem(lastRoom) === code) localStorage.removeItem(lastRoom);
       leave();
       return toast('Diesen Raum gibt es nicht mehr.');
     }
@@ -79,7 +84,7 @@ async function reconnect(failed) {
 
 function leave() {
   stream?.close();
-  stream = state = session = null;
+  stream = state = session = puppets = null;
   document.body.classList.remove('offline');
   history.replaceState(null, '', location.pathname + location.search);
   render();
@@ -93,11 +98,51 @@ async function enter(create) {
     const joined = await post(create ? '/api/rooms' : `/api/rooms/${code}/join`, { name });
     localStorage.setItem(`name-${slot}`, name);
     localStorage.setItem(tokenKey(joined.code), joined.token);
+    localStorage.setItem(lastRoom, joined.code);
     history.replaceState(null, '', `${location.pathname}${location.search}#${joined.code}`);
     connect(joined.code, joined.token);
   } catch (error) {
     toast(error.message);
   }
+}
+
+// --- debug mode: open /#debug to play all roles of a running game in one tab ---
+
+const PUPPETS = [
+  ['Rot promptet', 'red', true], ['Rot rät', 'red', false],
+  ['Blau promptet', 'blue', true], ['Blau rät', 'blue', false],
+  ['Zuschauer', null, false],
+];
+let puppets = null; // their tokens, in the order of PUPPETS
+let follow = true; // always show whoever has to act
+
+async function startDebug() {
+  try {
+    const { code, token } = await post('/api/rooms', { name: 'Debug' });
+    puppets = [];
+    for (const [name, team, master] of PUPPETS) {
+      const joined = await post(`/api/rooms/${code}/join`, { name, puppet: true });
+      puppets.push(joined.token);
+      await post(`/api/rooms/${code}/act`, { token: joined.token, type: 'sit', team, master });
+    }
+    await post(`/api/rooms/${code}/act`, { token, type: 'start' });
+    localStorage.setItem(`debug-${code}`, JSON.stringify(puppets));
+    history.replaceState(null, '', `${location.pathname}${location.search}#debug-${code}`);
+    connect(code, puppets[0]);
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+function followTurn() {
+  if (!puppets || !follow || !['clue', 'review', 'guess'].includes(state.phase)) return;
+  const next = puppets[PUPPETS.findIndex(([, team, master]) => team === state.game.turn && master === (state.phase !== 'guess'))];
+  if (next !== session.token) connect(session.code, next);
+}
+
+function debugBar() {
+  const buttons = PUPPETS.map(([name], i) => `<button data-do="puppet" data-index="${i}" aria-pressed="${puppets[i] === session?.token}">${name}</button>`);
+  return `${buttons.join('')}<button data-do="follow" aria-pressed="${follow}">Automatisch wechseln</button><button data-do="debug">Neues Spiel</button>`;
 }
 
 let toastTimer;
@@ -122,12 +167,16 @@ function render(before) {
   const screen = !state ? 'home' : state.phase === 'lobby' ? 'lobby' : 'play';
   document.body.dataset.screen = screen;
   document.body.dataset.turn = (state?.phase === 'over' ? state.game.winner : state?.game?.turn) ?? '';
+  document.body.classList.toggle('debugging', Boolean(puppets));
+  put('#debug', puppets ? debugBar() : '');
+  if (!['clue', 'painting', 'review'].includes(state?.phase)) number = null;
   put('#top', state ? topBar() : '');
   if (screen === 'home') put('#main', home());
   if (screen === 'lobby') put('#main', lobby());
   if (screen === 'play') {
     put('#main', '<section id="stage"></section><section id="board"></section><section id="below"></section>');
     put('#stage', stage());
+    showNumbers();
     put('#board', board(before));
     put('#below', below());
   }
@@ -138,23 +187,25 @@ function topBar() {
   const role = !you.team ? 'schaut zu' : you.master ? `Spielleitung ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
   return `
     <header>
-      <button class="code" data-do="copy" title="Einladungslink kopieren"><small>Raum</small> ${code}</button>
+      <button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>
       ${game ? `<div class="score">
         <span class="red">${game.left.red}<small> Rot</small></span>
         <span class="blue">${game.left.blue}<small> Blau</small></span>
       </div>` : ''}
       <div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>
-      ${game ? '<button class="quiet" data-do="lobby">Zur Lobby</button>' : '<button class="quiet" data-do="leave">Verlassen</button>'}
+      <button class="quiet" data-do="leave">Verlassen</button>
     </header>
     <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
 }
 
 function home() {
   const invited = roomInUrl();
+  const last = localStorage.getItem(lastRoom);
   const name = esc(localStorage.getItem(`name-${slot}`) ?? '');
   return `
     <div class="home">
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>Shitty Pictures</p></div></div>
+      ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">Zurück in Raum ${last}</button>` : ''}
       <form class="plaque" data-form="${invited ? 'join' : 'create'}">
         <label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>
         ${invited
@@ -204,6 +255,7 @@ function lobby() {
       <div class="teams">${teamPanel('red')}${teamPanel('blue')}</div>
       ${watching.length ? `<div class="watching"><h3>Noch ohne Team</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
+        ${choice('openWords', 'Offene Wörter im Prompt', [[false, 'Verboten'], [true, 'Erlaubt']])}
         ${choice('shit', 'Bildqualität', [['ok', 'Mies'], ['shitty', 'Shitty'], ['worst', 'Unterirdisch']])}
         ${choice('rerolls', 'Neue Versuche pro Bild', [[0, 'Keine'], [1, '1'], [3, '3']])}
         ${choice('lang', 'Wörter', [['de', 'Deutsch'], ['en', 'Englisch']])}
@@ -211,7 +263,7 @@ function lobby() {
       <div class="go">
         <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>Spiel starten</button>
         <p>${state.missing ?? 'Alle da, es kann losgehen.'}</p>
-        <button data-do="copy">Einladungslink kopieren</button>
+        <button data-do="invite">Andere einladen</button>
       </div>
     </div>`;
 }
@@ -225,15 +277,10 @@ function promptForm(clue) {
     <form class="plaque prompt" data-form="prompt">
       <label for="prompt">Was soll die KI malen?</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
-      <p class="hint">Englisch versteht sie besser. Offene Wörter vom Tisch sind verboten.</p>
-      <div class="row">
-        <span id="numlabel">Anzahl Wörter</span>
-        <div class="stepper" role="group" aria-labelledby="numlabel">
-          <button type="button" data-do="less" aria-label="weniger">−</button>
-          <output id="number">${showNumber(number)}</output>
-          <button type="button" data-do="more" aria-label="mehr">+</button>
-        </div>
-      </div>
+      <p class="hint">Englisch versteht sie besser.${state.settings.openWords ? '' : ' Offene Wörter vom Tisch sind verboten.'}</p>
+      <span id="numlabel">Wie viele Wörter meinst du?</span>
+      <div class="numbers" role="group" aria-labelledby="numlabel">${NUMBERS
+        .map((n) => `<button type="button" data-do="number" data-n="${n}">${showNumber(n)}</button>`).join('')}</div>
       <button class="main">Malen lassen</button>
     </form>`;
 }
@@ -254,7 +301,7 @@ function stage() {
     const why = game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.';
     return `${clue?.image ? picture(clue) : ''}
       <div class="plaque result ${game.winner}"><h2>Team ${TEAM[game.winner]} gewinnt</h2><p>${why}</p>
-      <button class="main" data-do="lobby">Neue Runde</button></div>`;
+      ${you.team ? '<button class="main" data-do="lobby">Neue Runde</button>' : ''}</div>`;
   }
   if (phase === 'clue') {
     if (myTurn && you.master) return promptForm(clue);
@@ -320,23 +367,60 @@ function below() {
 
 // --- input ---
 
-const step = (by) => {
-  number = NUMBERS[Math.min(NUMBERS.length - 1, Math.max(0, NUMBERS.indexOf(number) + by))];
-  $('#number').textContent = showNumber(number);
-};
+/** Separate from the form's HTML, so that choosing a number doesn't wipe the prompt. */
+function showNumbers() {
+  for (const button of document.querySelectorAll('[data-n]')) button.setAttribute('aria-pressed', button.dataset.n === String(number));
+}
+
+const inviteLink = () => `${location.origin}/#${session.code}`;
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Browsers offer the clipboard only over HTTPS, this old way also works without.
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.className = 'sr';
+    // Inside an open dialog, because nothing outside of it can be selected.
+    (document.querySelector('dialog[open]') ?? document.body).append(field);
+    field.select();
+    const copied = document.execCommand('copy');
+    field.remove();
+    return copied;
+  }
+}
+
+function showInvite() {
+  const qr = qrcode(0, 'M');
+  qr.addData(inviteLink());
+  qr.make();
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  $('#invite').innerHTML = `<div class="plaque">
+    <h2>Raum ${session.code}</h2>
+    ${qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'QR-Code zum Mitspielen' })}
+    <p class="link">${esc(inviteLink())}</p>
+    ${local ? '<p class="hint">Diese Adresse geht nur auf diesem Gerät. Öffne das Spiel über die IP-Adresse, um andere einzuladen.</p>' : ''}
+    <button class="main" data-do="copy">Link kopieren</button>
+    <button data-do="close">Schließen</button></div>`;
+  $('#invite').showModal();
+}
 
 const DO = {
   sit: ({ team, master }) => act('sit', { team, master: Boolean(master) }),
   set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
   start: () => act('start'),
-  lobby: () => (state.phase === 'over' || confirm('Das laufende Spiel für alle abbrechen?')) && act('lobby'),
+  lobby: () => act('lobby'),
   mark: ({ card }) => act('mark', { card: Number(card) }),
   reveal: ({ card }) => act('reveal', { card: Number(card) }),
   pass: () => act('pass'),
   show: () => act('show'),
   reroll: () => act('reroll'),
-  less: () => step(-1),
-  more: () => step(1),
+  number: ({ n }) => {
+    number = n === 'inf' ? n : Number(n);
+    showNumbers();
+  },
   join: () => enter(false),
   leave: () => leave(),
   forget: () => leave(),
@@ -344,19 +428,27 @@ const DO = {
     $('#zoom img').src = button.querySelector('img').src;
     $('#zoom').showModal();
   },
-  unzoom: () => $('#zoom').close(),
+  close: (_, button) => button.closest('dialog').close(),
+  back: ({ code }) => (location.hash = code),
+  invite: showInvite,
+  puppet: ({ index }) => {
+    follow = false;
+    connect(session.code, puppets[index]);
+  },
+  follow: () => {
+    follow = !follow;
+    render(state);
+    followTurn();
+  },
+  debug: startDebug,
   copy: async () => {
-    const link = `${location.origin}/#${session.code}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      toast('Einladungslink kopiert.');
-    } catch {
-      prompt('Einladungslink:', link); // no clipboard over plain HTTP
-    }
+    const button = $('#invite [data-do=copy]');
+    button.textContent = (await copy(inviteLink())) ? 'Kopiert' : 'Kopieren ging nicht';
   },
 };
 
 document.addEventListener('click', (event) => {
+  if (event.target.matches('dialog')) return event.target.close(); // next to its content
   const button = event.target.closest('[data-do]');
   if (button && !button.disabled) DO[button.dataset.do](button.dataset, button);
 });
@@ -364,7 +456,8 @@ document.addEventListener('click', (event) => {
 document.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target.dataset.form;
-  if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number });
+  if (form === 'prompt' && number === null) toast('Wähle noch die Anzahl der Wörter.');
+  else if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number });
   else enter(form === 'create' && !$('#code')?.value);
 });
 
@@ -376,6 +469,10 @@ document.addEventListener('keydown', (event) => {
 });
 
 function open() {
+  if (location.hash === '#debug') return startDebug();
+  const debug = /^#debug-([A-Z]{4})$/.exec(location.hash)?.[1];
+  puppets = debug ? JSON.parse(localStorage.getItem(`debug-${debug}`)) : null;
+  if (puppets) return connect(debug, puppets[0]);
   const code = roomInUrl();
   const token = code && localStorage.getItem(tokenKey(code));
   if (token) connect(code, token);
