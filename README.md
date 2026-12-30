@@ -65,6 +65,11 @@ Gemessen am 30.12.2026 auf dem Laptop (i7-12700H), ein Schritt, ohne Laden des M
 Bei 512 px sind die Bilder zu gut. Deshalb malt das Spiel absichtlich viel zu klein: „Mies“ 256,
 „Shitty“ 192 und „Unterirdisch“ 128 px. Bei 64 px haben sie nichts mehr mit dem Prompt zu tun.
 
+Voreingestellt ist „Mies“. Was andere Größen, Schritte, CFG-Werte und Stil-Zusätze bewirken, bei gleichem
+Prompt und Seed:
+
+![Vergleich der Parameter](docs/bildparameter.jpg)
+
 Die Server schreiben den Prompt in die Metadaten der PNGs; `painter.js` entfernt sie.
 
 Lizenz: SD-Turbo steht unter Stability AIs eigener Lizenz, siehe
