@@ -126,6 +126,11 @@ async function startDebug() {
       puppets.push(joined.token);
       await post(`/api/rooms/${code}/act`, { token: joined.token, type: 'sit', team, master });
     }
+    const settings = JSON.parse(localStorage.getItem('debug-settings') ?? '{}');
+    for (const [key, value] of Object.entries(settings)) {
+      // Those of an older version may be invalid.
+      await post(`/api/rooms/${code}/act`, { token, type: 'set', key, value }).catch(() => {});
+    }
     await post(`/api/rooms/${code}/act`, { token, type: 'start' });
     localStorage.setItem(`debug-${code}`, JSON.stringify(puppets));
     history.replaceState(null, '', `${location.pathname}${location.search}#debug-${code}`);
@@ -133,6 +138,15 @@ async function startDebug() {
   } catch (error) {
     toast(error.message);
   }
+}
+
+/** All settings, changeable while playing and kept for the next debug game. */
+function debugSettings() {
+  return `<div class="plaque settings">${Object.entries(SETTINGS)
+    .map(([key, [label, options]]) => key === 'quality' && state.lab
+      ? choice(key, `${label} (gerade: Bildlabor)`, options, false)
+      : choice(key, label, options))
+    .join('')}</div>`;
 }
 
 function followTurn() {
@@ -177,10 +191,12 @@ function render(before) {
   if (screen === 'lobby') put('#main', lobby());
   if (screen === 'play') {
     put('#main', '<section id="stage"></section><section id="board"></section><section id="options" aria-label="Einstellungen"></section><section id="below"></section>');
+    const draft = $('#prompt')?.value;
     put('#stage', stage());
+    if (draft && $('#prompt')) $('#prompt').value = draft; // a setting changed the form around it
     showNumbers();
     showChosen();
-    put('#options', settingsBar());
+    put('#options', puppets ? debugSettings() : settingsBar());
     put('#board', board(before));
     put('#below', below());
   }
@@ -264,9 +280,9 @@ function teamPanel(team) {
     </section>`;
 }
 
-function choice(key, label, options) {
+function choice(key, label, options, current = true) {
   return `<fieldset><legend>${label}</legend><div class="choice">${options
-    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${state.settings[key] === value}">${text}</button>`)
+    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${current && state.settings[key] === value}">${text}</button>`)
     .join('')}</div></fieldset>`;
 }
 
@@ -308,8 +324,12 @@ function picture(clue) {
 }
 
 function promptForm(clue) {
+  const { game, you } = state;
+  const words = game.cards.filter((c) => c.kind === you.team && !c.revealed);
   return `
-    <form class="plaque prompt" data-form="prompt">
+    <form class="plaque prompt ${you.team}" data-form="prompt">
+      <h2>Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}</h2>
+      <p class="own">${words.map((c) => `<span class="chip ${you.team}">${esc(c.word)}</span>`).join(' ')}</p>
       <label for="prompt">Was soll die KI malen?</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
       <p class="hint">Englisch versteht sie besser.${state.settings.openWords ? '' : ' Offene Wörter vom Tisch sind verboten.'}</p>
@@ -386,7 +406,8 @@ function board(before) {
          ${card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">Aufdecken</button>` : ''}`
       : `<div class="face">${face}</div>`}</div>`;
   });
-  return `<div class="cards ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
+  const own = you.master && phase !== 'over' ? `own-${you.team}` : '';
+  return `<div class="cards ${own} ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
 }
 
 function below() {
@@ -457,7 +478,10 @@ function showInvite() {
 
 const DO = {
   sit: ({ team, master }) => act('sit', { team, master: Boolean(master) }),
-  set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
+  set: async ({ key, value }) => {
+    await act('set', { key, value: JSON.parse(value) });
+    if (puppets) localStorage.setItem('debug-settings', JSON.stringify({ ...state.settings, [key]: JSON.parse(value) }));
+  },
   start: () => act('start'),
   lobby: () => act('lobby'),
   mark: ({ card }) => act('mark', { card: Number(card) }),

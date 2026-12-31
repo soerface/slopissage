@@ -17,7 +17,7 @@ Allein ausprobieren: Raum öffnen, dann besetzen Bots die freien Plätze:
     node scripts/bots.js ABCD
 
 Oder `http://localhost:8765/#debug` öffnen: ein laufendes Spiel, in dem man alle Rollen in einem Tab
-spielt, mit einer Leiste zum Wechseln. Dort gibt es auch das „Bildlabor“, um Optionen des Bildmodells
+spielt, mit einer Leiste zum Wechseln. Alle Einstellungen lassen sich dort im Spiel ändern. Dort gibt es auch das „Bildlabor“, um Optionen des Bildmodells
 auszuprobieren.
 
 Oder mehrere Tabs mit `?p=2`, `?p=3`, … öffnen, jeder ist dann eine eigene Person.

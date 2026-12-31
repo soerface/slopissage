@@ -101,9 +101,11 @@ export class Room {
   }
 
   set(key, value) {
-    if (this.phase !== 'lobby') throw new GameError('Einstellungen gehen nur in der Lobby.');
+    if (this.phase !== 'lobby' && !this.debug) throw new GameError('Einstellungen gehen nur in der Lobby.');
     if (!Object.hasOwn(SETTINGS, key) || !SETTINGS[key].includes(value)) throw new GameError('Diese Einstellung gibt es nicht.');
     this.settings[key] = value;
+    if (key === 'quality') this.lab = null;
+    if (key === 'lang') this.game?.cards.forEach((c) => (c.word = c.names[value]));
   }
 
   start() {
@@ -130,6 +132,7 @@ export class Room {
       turn: first,
       cards: words.map((w, i) => ({
         word: w[this.settings.lang],
+        names: { de: w.de, en: w.en },
         forbidden: w.forbidden,
         kind: kinds[i],
         revealed: false,

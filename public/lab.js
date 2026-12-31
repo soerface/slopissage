@@ -64,13 +64,18 @@ function read() {
 function write(options) {
   const f = form().elements;
   for (const name of ['size', 'steps', 'cfg', 'clipSkip', 'eta', 'seed', ...TEXTS]) f[name].value = options[name] ?? '';
-  changed();
+  showValues();
 }
 
-let timer;
-function changed() {
+function showValues() {
   const f = form().elements;
   for (const name of ['size', 'steps', 'cfg']) f[`${name}Out`].value = f[name].value;
+}
+
+// Not when the lab is merely opened, that would override the quality chosen in the settings.
+let timer;
+function changed() {
+  showValues();
   clearTimeout(timer);
   timer = setTimeout(useInGame, 300);
 }
@@ -99,6 +104,7 @@ async function paint() {
     result.addEventListener('click', () => {
       form().elements.prompt.value = prompt;
       write(options);
+      changed();
     });
     form().querySelector('.results').prepend(result);
   } catch (error) {
@@ -123,10 +129,13 @@ export function openLab(postToRoom, copyText) {
     });
     form().addEventListener('click', async (event) => {
       const { lab, preset } = event.target.dataset;
-      if (preset) write({ ...BASE, ...PRESETS[preset] });
+      if (preset) {
+        write({ ...BASE, ...PRESETS[preset] });
+        changed();
+      }
       if (lab === 'close') dialog.close();
       if (lab === 'copy') event.target.textContent = (await copy(describe(read()))) ? `Kopiert: ${describe(read())}` : 'Kopieren ging nicht';
     });
-  } else changed(); // the room may be a new one
+  }
   dialog.showModal();
 }

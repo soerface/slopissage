@@ -137,7 +137,7 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 #stage { display: grid; gap: 1rem; }
 #options { grid-column: 1 / -1; }
 #options dl { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; font-size: .88rem; }
-#options div { display: flex; gap: .4rem; }
+#options dl div { display: flex; gap: .4rem; }
 #options dt { opacity: .75; }
 #options dd { margin: 0; font-weight: 650; }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #6b4c14; }
@@ -181,6 +181,16 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 .card.black { --kind: var(--black); --tint: #8d877b; }
 .keyed .card:not(.revealed) .face { background: var(--tint); border-color: var(--kind); box-shadow: inset 0 calc(-1 * clamp(4px, 8cqi, 12px)) var(--kind), 0 2px 5px #0005; }
 .keyed .card.black:not(.revealed) .face { background: var(--black); color: #fff; }
+/* the Slopkünstler's own words stand out, the finished ones step back */
+.own-red .card.red:not(.revealed) .face, .own-blue .card.blue:not(.revealed) .face {
+  background: var(--kind); color: #fff; border-color: #fff; box-shadow: 0 0 0 2px var(--kind), 0 3px 8px #0008;
+}
+[class*=own-] .revealed .face { opacity: .45; }
+.prompt { border-top: 10px solid; }
+.prompt.red { border-color: var(--red); }
+.prompt.blue { border-color: var(--blue); }
+.own { display: flex; flex-wrap: wrap; gap: .3rem; }
+.own .chip { font-weight: 650; }
 .revealed .face { background: var(--kind); color: #fff; border-color: transparent; box-shadow: inset 0 2px 8px #0006; }
 .revealed.neutral .face { background: #b9a883; color: var(--ink); }
 .keyed .revealed .word { text-decoration: line-through; opacity: .75; }

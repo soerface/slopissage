@@ -131,6 +131,17 @@ test('rerolls hide the picture until it is shown', () => {
   assert.equal(g.room.game.history.length, 1);
 });
 
+test('settings of a running game can only be changed in debug rooms', () => {
+  const g = started();
+  assert.throws(() => g.room.set('lang', 'en'), /Lobby/);
+  g.watcher.puppet = true;
+  g.room.lab = { size: 64 };
+  g.room.set('lang', 'en');
+  g.room.set('quality', 'good');
+  assert.ok(g.room.game.cards.every((c) => c.word === c.names.en));
+  assert.equal(g.room.lab, null);
+});
+
 test('only the chosen one of several pictures gets out', () => {
   const g = started({ pictures: 2 });
   const job = g.room.prompt(g.master(), 'qwertz', 1);
