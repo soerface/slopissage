@@ -4,11 +4,13 @@
 KI-Bild ist: Der Slopkünstler schreibt einen Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges,
 und die anderen sehen nur das Bild und die Anzahl der gemeinten Wörter.
 
+**▶ Direkt spielen: [slopissage.soerface.de](https://slopissage.soerface.de)**
+
 Gespielt wird mit zwei Teams oder gemeinsam gegen die Kritikerin, jeder am eigenen Gerät oder alle
 zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 
-*In English: a party game in German where a bad local image AI paints the clues. The words on the table are
-also available in English.*
+*In English: a party game in German where a bad local image AI paints the clues, playable at
+[slopissage.soerface.de](https://slopissage.soerface.de). The words on the table are also available in English.*
 
 ## Selbst betreiben
 
