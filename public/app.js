@@ -5,6 +5,46 @@ const $ = (selector) => document.querySelector(selector);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TEAM = { red: 'Rot', blue: 'Blau' };
 const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+// How to speak of the team that has the turn. Against the critic there is only one.
+const turnTitle = () => (state.duo ? 'Ihr seid dran' : `Team ${TEAM[state.game.turn]} ist dran`);
+const guessTitle = () => (state.duo ? 'Jetzt wird geraten' : `Team ${TEAM[state.game.turn]} rät`);
+const clueTitle = (c) => (state.duo ? wordCount(c.number) : `${TEAM[c.team]}, ${wordCount(c.number)}`);
+
+function outcome() {
+  const { winner, reason, left } = state.game;
+  if (!state.duo) {
+    const loser = TEAM[winner === 'red' ? 'blue' : 'red'];
+    return [`Team ${TEAM[winner]} gewinnt`, reason === 'black' ? `Team ${loser} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.'];
+  }
+  if (winner === 'red') return ['Die Ausstellung ist gerettet', `Alle Wörter gefunden, und ${plural(left.blue, 'Karte', 'Karten')} der Kritikerin ${left.blue === 1 ? 'war' : 'waren'} noch verdeckt.`];
+  return ['Die Ausstellung ist geplatzt', reason === 'black' ? 'Ihr habt die schwarze Karte erwischt.' : 'Alle Karten der Kritikerin liegen offen.'];
+}
+
+/** The best result so far against a critic this strict. */
+function record() {
+  const { critic } = state.settings;
+  const games = state.results.filter((g) => g.critic === critic);
+  if (!games.length) return '';
+  const best = Math.max(0, ...games.filter((g) => g.won).map((g) => g.left));
+  const label = SETTINGS.critic[1].find(([value]) => value === critic)[1];
+  return `${label}: ${plural(games.length, 'Partie', 'Partien')}, ${best ? `Rekord ${plural(best, 'verdeckte Karte', 'verdeckte Karten')}` : 'noch kein Sieg'}.`;
+}
+
+const CRITIC_ART = `<svg class="critic" viewBox="0 0 200 200" role="img" aria-label="Die Kritikerin">
+  <rect width="200" height="200" fill="#c9dcf0"/><path d="M28 200c4-44 38-58 72-58s68 14 72 58z" fill="#17150f"/><path d="M80 128h40v26c-10 10-30 10-40 0z" fill="#e2b99a"/><path d="M76 142c14 12 34 12 48 0v16c-14 10-34 10-48 0z" fill="#17150f"/>
+  <circle cx="100" cy="26" r="20" fill="#8d877b"/><path d="M50 92c-6-46 20-62 50-62s56 16 50 62c-6-20-20-32-50-32s-44 12-50 32z" fill="#8d877b"/><ellipse cx="100" cy="92" rx="44" ry="50" fill="#f0cdb0"/>
+  <path d="M58 82c-4-34 18-44 42-44s46 10 42 44c-10-18-24-24-42-24s-32 6-42 24z" fill="#8d877b"/><path d="M66 74l26 8M134 70l-24 12" stroke="#2a241b" stroke-width="5" stroke-linecap="round"/>
+  <path d="M70 92h20M112 92h18" stroke="#2a241b" stroke-width="4" stroke-linecap="round"/><circle cx="80" cy="95" r="4" fill="#2a241b"/><circle cx="121" cy="95" r="4" fill="#2a241b"/>
+  <circle cx="121" cy="93" r="16" fill="#ffffff55" stroke="#d3a546" stroke-width="4"/><path d="M136 100c8 22 4 40-2 56" stroke="#d3a546" stroke-width="2.5" fill="none"/>
+  <path d="M100 96l-6 16h9" stroke="#b98a6a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M84 128c10-9 24-9 32-1" stroke="#b93526" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`;
+
+function criticText() {
+  const { words, pending } = state.game.critic;
+  const shown = words.map((w) => `<span class="chip blue">${esc(w)}</span>`).join(' ');
+  return `${words.length ? `Sie deckt auf: ${shown}` : ''} ${pending ? `Noch ${plural(pending, 'Karte', 'Karten')} …` : ''}`;
+}
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 // ?p=2 gives a tab its own player, to try the game alone in several tabs.
@@ -147,12 +187,12 @@ function localLobby() {
       <h2>An einem Rechner spielen</h2>
       <ol>
         <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Es zeigt das Spiel nur an.</li>
-        <li>Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.</li>
+        <li>${state.duo ? 'Vor diesem Fenster hier sitzt der Slopkünstler und klickt auch an, was geraten wird.' : 'Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.'}</li>
         <li>Hier seht ihr die Farben der Karten, also gut abschirmen.</li>
       </ol>
       ${ready ? '<p class="ready">✓ Ratefenster ist offen</p>' : '<button class="main" data-do="guessers">Ratefenster öffnen</button>'}
     </div>
-    <div class="plaque settings">${Object.entries(SETTINGS).map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
+    <div class="plaque settings">${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
     <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>Spiel starten</button>
       <p>${ready ? 'Es kann losgehen.' : 'Es fehlt noch das Ratefenster.'}</p></div>
   </div>`;
@@ -182,11 +222,15 @@ function screenLobby() {
     </section>
     <section class="plaque howto">
       <h2>So wird gespielt</h2>
-      <ol>
+      <ol>${state.duo ? `
+        <li>Der Slopkünstler kennt eure 9 Wörter und lässt eine schlechte KI Bilder dazu malen.</li>
+        <li>Wer rät, sieht nur das Bild und wie viele Wörter gemeint sind.</li>
+        <li>Nach jedem Zug deckt die Kritikerin eigene Karten auf. Liegen alle 8 offen, ist die Ausstellung geplatzt.</li>
+        <li>Neu prompten schenkt ihr eine Karte. Die schwarze Karte verliert sofort.</li>` : `
         <li>Zwei Teams suchen ihre Wörter unter 25 Karten.</li>
         <li>Euer Slopkünstler kennt sie und lässt eine schlechte KI ein Bild dazu malen.</li>
         <li>Ihr seht nur das Bild und wie viele Wörter gemeint sind. Ruft, welche Karten es sein könnten!</li>
-        <li>Fremde und neutrale Karten beenden den Zug. Die schwarze Karte verliert das Spiel.</li>
+        <li>Fremde und neutrale Karten beenden den Zug. Die schwarze Karte verliert das Spiel.</li>`}
       </ol>
     </section>
     <section class="chosen">${settingsBar()}</section>`;
@@ -209,17 +253,18 @@ function progressGrid({ done, count }) {
 
 function screenStage() {
   const { game, phase } = state;
-  const team = TEAM[game.turn];
   const past = [...game.history].reverse();
   let art;
   if (phase === 'guess') {
     art = `<img src="/img/${game.clue.image}" alt="Der gemalte Hinweis">`;
+  } else if (phase === 'critic') {
+    art = `${CRITIC_ART}<div class="caption"><q>${esc(game.critic.quip)}</q></div>`;
   } else if (game.painting?.count > 1) {
     art = progressGrid(game.painting);
   } else if (past.length) {
     const c = past[slide % past.length];
     art = `<img src="/img/${c.image}" alt="Früherer Hinweis">
-      <div class="caption"><b class="chip ${c.team}">${TEAM[c.team]}, ${wordCount(c.number)}</b> ${chips(c.guesses)}
+      <div class="caption"><b class="chip ${c.team}">${clueTitle(c)}</b> ${chips(c.guesses)}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</div>`;
   } else if (phase === 'painting') {
     art = '<div class="blank painting"><i></i></div>';
@@ -230,11 +275,13 @@ function screenStage() {
   let label;
   if (phase === 'guess') {
     const left = game.clue.guessesLeft;
-    label = `<h2 class="${game.turn}">Team ${team} rät</h2>
+    label = `<h2 class="${game.turn}">${guessTitle()}</h2>
       <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? 'Wort' : 'Wörter'} <small>noch ${plural(left, 'Versuch', 'Versuche')}</small></p>`;
   } else if (phase === 'over') {
-    label = `<h2 class="${game.winner}">Team ${TEAM[game.winner]} gewinnt</h2>
-      <p>${game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.'}</p>`;
+    const [title, why] = outcome();
+    label = `<h2 class="${game.winner}">${title}</h2><p>${why}</p>${state.duo ? `<p>${record()}</p>` : ''}`;
+  } else if (phase === 'critic') {
+    label = `<h2 class="blue">Die Kritikerin ist dran</h2><p>${criticText()}</p>`;
   } else {
     const { done, count } = game.painting ?? {};
     const doing = {
@@ -242,7 +289,7 @@ function screenStage() {
       painting: count > 1 ? `Die KI malt: ${done} von ${count} Bildern fertig.` : 'Die KI malt …',
       review: count > 1 ? 'Alle Bilder sind fertig. Der Slopkünstler sucht eins aus.' : 'Der Slopkünstler begutachtet das Ergebnis.',
     }[phase];
-    label = `<h2 class="${game.turn}">Team ${team} ist dran</h2><p>${doing}</p>`;
+    label = `<h2 class="${game.turn}">${turnTitle()}</h2><p>${doing}</p>`;
   }
   return `<div class="fit"><div class="frame"><div class="art">${art}</div></div></div><div class="plaque">${label}</div>`;
 }
@@ -252,7 +299,7 @@ function screenStrip() {
   const past = game.history.slice(0, phase === 'guess' ? -1 : undefined).reverse();
   if (!past.length) return '';
   return `<ul>${past.map((c) => `<li class="${c.team}"><img src="/img/${c.image}" alt="">
-    <div><b>${TEAM[c.team]}, ${wordCount(c.number)}</b><p>${chips(c.guesses)}</p></div></li>`).join('')}</ul>`;
+    <div><b>${clueTitle(c)}</b><p>${chips(c.guesses)}</p></div></li>`).join('')}</ul>`;
 }
 
 /** Lets the strip wander if it is longer than the screen is wide. */
@@ -311,8 +358,10 @@ async function startDebug() {
 
 /** All settings, changeable while playing and kept for the next debug game. */
 function debugSettings() {
-  return `<div class="plaque settings">${Object.entries(SETTINGS)
-    .map(([key, [label, options]]) => key === 'quality' && state.lab
+  return `<div class="plaque settings">${settings()
+    .map(([key, [label, options]]) => key === 'mode' && (state.settings.mode === 'duo') !== state.duo
+      ? choice(key, `${label} (ab dem nächsten Spiel)`, options)
+      : key === 'quality' && state.lab
       ? choice(key, `${label} (gerade: Bildlabor)`, options, false)
       : choice(key, label, options))
     .join('')}</div>`;
@@ -375,13 +424,13 @@ function render(before) {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = you.shared ? 'Slopkünstler' : !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
+  const role = you.shared ? 'Slopkünstler' : !you.team ? 'schaut zu' : you.master ? (state.duo ? 'Slopkünstler' : `Slopkünstler ${TEAM[you.team]}`) : state.duo ? 'rät' : `Team ${TEAM[you.team]}`;
   return `
     <header>
       ${state.local ? '' : `<button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>`}
       ${game ? `<div class="score">
-        <span class="red">${game.left.red}<small> Rot</small></span>
-        <span class="blue">${game.left.blue}<small> Blau</small></span>
+        <span class="red">${game.left.red}<small> ${state.duo ? 'Eure' : 'Rot'}</small></span>
+        <span class="blue">${game.left.blue}<small> ${state.duo ? 'Kritikerin' : 'Blau'}</small></span>
       </div>` : ''}
       ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
       ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>'
@@ -419,7 +468,7 @@ function home() {
           <p>Ihr sitzt alle zusammen. Ein Fenster kommt auf den Fernseher oder die Leinwand, vor dem anderen sitzen die beiden Slopkünstler.</p>
           <ul class="needs">
             <li>Ein Rechner mit zweitem Bildschirm</li>
-            <li>Mindestens vier Leute</li>
+            <li>Ab zwei Leuten, besser mehr</li>
             <li>Kein Raumcode, keine Handys</li>
           </ul>
           <button class="main" data-do="local">Lokal spielen</button>
@@ -427,7 +476,7 @@ function home() {
         <form class="plaque" data-form="create">
           ${MODE_ART.online}
           <h2>Online</h2>
-          <p>Alle spielen am eigenen Gerät, egal ob Handy oder Rechner. Ihr trefft euch in einem Raum mit Code.</p>
+          <p>Ab zwei Leuten, alle am eigenen Gerät, egal ob Handy oder Rechner. Ihr trefft euch in einem Raum mit Code.</p>
           ${nameField}
           <button class="main">Neuen Raum öffnen</button>
           <div class="or">oder einem Raum beitreten</div>
@@ -451,6 +500,12 @@ function home() {
         <h3>Das Ende</h3>
         <p>Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort.
           Danach werden alle Prompts verraten.</p>
+        <h3>Zu zweit</h3>
+        <p>Einer promptet, einer rät, und ihr spielt zusammen gegen die Kritikerin. Ihr habt 9 rote Wörter, sie hat 8 blaue.
+          Nach jedem eurer Züge deckt sie eigene Karten auf: gnädig eine, streng abwechselnd eine und zwei, gnadenlos immer zwei.
+          Sind alle ihre Karten offen, bevor ihr fertig seid, ist die Ausstellung geplatzt. Erwischt ihr selbst eine blaue, helft ihr ihr.
+          Jedes neue Prompten schenkt ihr sofort eine Karte. Gewinnt ihr, zählt, wie viele ihrer Karten noch verdeckt sind.
+          Danach tauscht ihr die Rollen.</p>
         <h3>Einstellungen</h3>
         <p>In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten
           darf und ob Wörter vom Tisch im Prompt stehen dürfen.</p>
@@ -469,7 +524,7 @@ function teamPanel(team) {
   const here = you.team === team;
   return `
     <section class="team ${team}">
-      <h2>Team ${TEAM[team]}</h2>
+      <h2>${state.duo ? 'Ihr zwei' : `Team ${TEAM[team]}`}</h2>
       <h3>Slopkünstler</h3>
       <ul>${master ? person(master) : '<li class="empty">noch frei</li>'}</ul>
       ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">Ich prompte</button>` : ''}
@@ -486,6 +541,8 @@ function choice(key, label, options, current = true) {
 }
 
 const SETTINGS = {
+  mode: ['Spielart', [['teams', 'Zwei Teams'], ['duo', 'Zu zweit']]],
+  critic: ['Kritikerin', [['mild', 'Gnädig'], ['strict', 'Streng'], ['brutal', 'Gnadenlos']]],
   quality: ['Bildqualität', [['good', 'Gut'], ['bad', 'Mies'], ['worst', 'Unterirdisch']]],
   pictures: ['Bilder pro Prompt', [[1, '1'], [2, '2'], [4, '4']]],
   rerolls: ['Neu prompten, wenn nichts taugt', [[0, 'Nie'], [1, '1-mal'], [3, '3-mal']]],
@@ -493,9 +550,12 @@ const SETTINGS = {
   lang: ['Wörter', [['de', 'Deutsch'], ['en', 'Englisch']]],
 };
 
+/** Those that matter in the chosen mode. */
+const settings = () => Object.entries(SETTINGS).filter(([key]) => key !== 'critic' || state.settings.mode === 'duo');
+
 /** The settings of the running game, read-only. */
 function settingsBar() {
-  return `<dl>${Object.entries(SETTINGS).map(([key, [label, options]]) => {
+  return `<dl>${settings().map(([key, [label, options]]) => {
     const text = key === 'quality' && state.lab ? 'Bildlabor' : options.find(([value]) => value === state.settings[key])[1];
     return `<div><dt>${label}</dt><dd>${text}</dd></div>`;
   }).join('')}</dl>`;
@@ -505,10 +565,11 @@ function lobby() {
   const watching = state.players.filter((p) => !p.team);
   return `
     <div class="lobby">
-      <div class="teams">${teamPanel('red')}${teamPanel('blue')}</div>
+      <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>Die Kritikerin</h2>
+        <div class="art still">${CRITIC_ART}</div><p>${record() || 'Sie wartet schon darauf, eure Ausstellung zu verreißen.'}</p></section>` : teamPanel('blue')}</div>
       ${watching.length ? `<div class="watching"><h3>Noch ohne Team</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
-        ${Object.entries(SETTINGS).map(([key, [label, options]]) => choice(key, label, options)).join('')}
+        ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')}
       </div>
       <div class="go">
         <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>Spiel starten</button>
@@ -527,8 +588,9 @@ function promptForm(clue) {
   const words = game.cards.filter((c) => c.kind === you.team && !c.revealed);
   return `
     <form class="plaque prompt ${you.team}" data-form="prompt">
-      <h2>${you.shared ? `Team ${TEAM[you.team]} promptet` : `Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}`}</h2>
+      <h2>${you.shared && !state.duo ? `Team ${TEAM[you.team]} promptet` : `Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}`}</h2>
       <p class="own">${words.map((c) => `<span class="chip ${you.team}">${esc(c.word)}</span>`).join(' ')}</p>
+      ${state.duo ? `<p class="hint">${game.critic.words?.length ? `Die Kritikerin hat zuletzt aufgedeckt: ${game.critic.words.map(esc).join(', ')}. ` : ''}Nach diesem Zug deckt sie ${plural(game.critic.next, 'Karte', 'Karten')} auf, ${game.left.blue} hat sie noch.</p>` : ''}
       <label for="prompt">Was soll die KI malen?</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
       <p class="hint">Englisch versteht sie besser.${state.settings.openWords ? '' : ' Offene Wörter vom Tisch sind verboten.'}</p>
@@ -544,22 +606,29 @@ const empty = (title, text) => `<div class="frame"><div class="blank"><strong>${
 function stage() {
   const { game, phase, you, players } = state;
   const { clue } = game;
-  const team = TEAM[game.turn];
   const myTurn = you.team === game.turn;
   const master = players.find((p) => p.team === game.turn && p.master);
-  const masterName = state.local ? `Slopkünstler ${team}` : esc(master?.name ?? 'Der Slopkünstler');
+  const masterName = state.local ? (state.duo ? 'Der Slopkünstler' : `Slopkünstler ${TEAM[game.turn]}`) : esc(master?.name ?? 'Der Slopkünstler');
   const takeOver = !state.local && !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
     ? `<div class="plaque"><p>${masterName} ist gerade weg.</p><button data-do="sit" data-team="${game.turn}" data-master="1">Als Slopkünstler übernehmen</button></div>` : '';
 
   if (phase === 'over') {
-    const why = game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.';
-    return `${clue?.image ? picture(clue) : ''}
-      <div class="plaque result ${game.winner}"><h2>Team ${TEAM[game.winner]} gewinnt</h2><p>${why}</p>
-      ${you.team ? '<button class="main" data-do="lobby">Neue Runde</button>' : ''}</div>`;
+    const [title, why] = outcome();
+    const swap = state.duo && !state.local && players.filter((p) => p.team === 'red').length === 2;
+    const critic = state.duo && game.winner === 'blue' ? `<div class="frame"><div class="art still">${CRITIC_ART}</div></div>` : '';
+    return `${critic || (clue?.image ? picture(clue) : '')}
+      <div class="plaque result ${game.winner}"><h2>${title}</h2><p>${why}</p>
+      ${state.duo ? `<p class="hint">${record()}</p>` : ''}
+      ${state.duo && state.local ? '<p>Tauscht jetzt die Plätze.</p>' : ''}
+      ${you.team ? `<button class="main" data-do="lobby">${swap ? 'Neue Runde, Rollen getauscht' : 'Neue Runde'}</button>` : ''}</div>`;
+  }
+  if (phase === 'critic') {
+    return `<div class="frame"><div class="art still">${CRITIC_ART}</div></div>
+      <div class="plaque"><h2>Die Kritikerin ist dran</h2><p class="quip">„${esc(game.critic.quip)}“</p><p>${criticText()}</p></div>`;
   }
   if (phase === 'clue') {
     if (myTurn && you.master) return promptForm(clue);
-    return empty(`Team ${team} ist dran`, `${masterName} denkt sich einen Prompt aus.`) + takeOver;
+    return empty(turnTitle(), `${masterName} denkt sich einen Prompt aus.`) + takeOver;
   }
   if (phase === 'painting' && clue && game.painting.count > 1) {
     const { done, count } = game.painting;
@@ -581,16 +650,16 @@ function stage() {
       : picture({ image: clue.images[0] });
     return `${pictures}
       <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'}</p>
-        ${several ? '<p>Welches Bild soll dein Team sehen?</p>' : ''}
+        ${several ? `<p>${state.duo ? 'Welches Bild willst du zeigen?' : 'Welches Bild soll dein Team sehen?'}</p>` : ''}
         <button class="main" data-do="show">${several ? 'Dieses zeigen' : 'So zeigen'}</button>
-        ${clue.rerollsLeft ? `<button data-do="reroll">Neu prompten (noch ${clue.rerollsLeft}-mal)</button>` : ''}</div>`;
+        ${clue.rerollsLeft ? `<button data-do="reroll">Neu prompten (noch ${clue.rerollsLeft}-mal)</button>${state.duo ? '<p class="hint">Dafür deckt die Kritikerin sofort eine Karte auf.</p>' : ''}` : ''}</div>`;
   }
   const guessing = myTurn && (you.shared || !you.master);
   const left = `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
-  const task = you.shared ? 'Klickt hier an, was euer Team ruft, und deckt es auf.' : guessing ? 'Tippt Karten an und deckt sie dann auf.' : `Team ${team} rät.`;
+  const task = you.shared ? (state.duo ? 'Klick hier an, was gerufen wird, und deck es auf.' : 'Klickt hier an, was euer Team ruft, und deckt es auf.') : guessing ? 'Tippt Karten an und deckt sie dann auf.' : `${guessTitle()}.`;
   return `${picture(clue)}
     <div class="plaque">
-      ${you.shared ? `<h2 class="turn ${game.turn}">Team ${team} rät</h2>` : ''}
+      ${you.shared ? `<h2 class="turn ${game.turn}">${guessTitle()}</h2>` : ''}
       <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
       <p>${task}</p>
       ${clue.prompt ? `<p class="hint">Prompt: ${esc(clue.prompt)}</p>` : ''}
@@ -620,15 +689,15 @@ function board(before) {
 
 function below() {
   const { game, phase, players, you } = state;
-  const people = state.local ? '' : ['red', 'blue'].map((team) => `<div class="${team}"><h3>Team ${TEAM[team]}</h3><ul>${players
+  const people = state.local ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? 'Ihr' : `Team ${TEAM[team]}`}</h3><ul>${players
     .filter((p) => p.team === team).sort((a, b) => b.master - a.master)
     .map((p) => person(p).replace('</li>', p.master ? ' <small>promptet</small></li>' : '</li>')).join('')}</ul>
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">Hier mitraten</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
   const gallery = past.map((c) => `
     <figure class="${c.team}">
-      <button class="art" data-do="zoom" aria-label="Bild vergrößern"><img src="/img/${c.image}" alt="Hinweis von Team ${TEAM[c.team]}"></button>
-      <figcaption><b>${TEAM[c.team]}, ${c.number}</b>
+      <button class="art" data-do="zoom" aria-label="Bild vergrößern"><img src="/img/${c.image}" alt="Früherer Hinweis"></button>
+      <figcaption><b>${clueTitle(c)}</b>
         ${c.guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('')}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</figcaption>
     </figure>`).reverse().join('');

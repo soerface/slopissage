@@ -8,6 +8,7 @@ const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8765);
 const ROOM_LIFETIME = 12 * 60 * 60 * 1000;
 const MAX_ROOMS = 500;
+const CRITIC_DELAY = Number(process.env.CRITIC_DELAY ?? 2200);
 
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -44,10 +45,22 @@ function dropImages(room) {
   for (const [id, image] of images) if (image.code === room.code) images.delete(id);
 }
 
+/** Lets the critic uncover her cards one by one, slowly enough to be seen. */
+function runCritic(room) {
+  if (room.phase !== 'critic' || room.criticTimer) return;
+  room.criticTimer = setTimeout(() => {
+    room.criticTimer = null;
+    if (room.phase !== 'critic') return;
+    room.criticStep();
+    broadcast(room);
+    runCritic(room);
+  }, CRITIC_DELAY);
+}
+
 /** Tells all windows to close and forgets the room. */
 function closeRoom(room) {
   const listeners = [...streams.get(room.code).keys()];
-  room.game = null; // stops painting
+  room.toRest();
   dropImages(room);
   rooms.delete(room.code);
   streams.delete(room.code);
@@ -216,6 +229,7 @@ async function handle(req, res) {
     if (!Object.hasOwn(ACTIONS, type)) throw new GameError('Das geht nicht.');
     ACTIONS[type](room, player, args);
     broadcast(room);
+    runCritic(room);
     return reply(res, 200, {});
   }
   return reply(res, 405, { error: 'Nicht erlaubt.' });

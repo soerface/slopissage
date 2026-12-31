@@ -4,6 +4,9 @@ Ein Wortratespiel, bei dem der Hinweis ein schlechtes KI-Bild ist: Der Slopküns
 Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges, und das Team sieht nur das Bild und die
 Anzahl der gemeinten Wörter.
 
+Zu zweit geht es auch: Einer promptet, einer rät, und nach jedem Zug deckt eine Kritikerin Karten auf.
+Sind ihre alle offen, bevor die eigenen gefunden sind, ist die Ausstellung geplatzt.
+
 ## Starten
 
     DEVICE=vulkan1 scripts/play.sh                # Spiel auf http://localhost:8765 und Bild-KI

@@ -73,10 +73,14 @@ async function bot(name) {
 }
 
 const names = ['Bot Beuys', 'Bot Ross', 'Bot Ticelli', 'Bot Ero'];
+let duo = false;
 for (const team of ['red', 'blue']) {
   for (const master of [true, false]) {
     const name = names.shift();
+    if (team === 'blue' && duo) continue;
     const { act, state } = await bot(name);
+    duo = state().settings.mode === 'duo';
+    if (team === 'blue' && duo) continue;
     const taken = state().players.some((p) => p.team === team && p.master === master);
     if (taken) continue; // stays to watch
     await act('sit', { team, master });

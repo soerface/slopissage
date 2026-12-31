@@ -177,6 +177,89 @@ test('on one computer the artists can stop a running game', () => {
   assert.equal(room.painted(job, ['img']), false);
 });
 
+function duo(settings = {}) {
+  const room = new Room('TEST');
+  const [a, b] = ['a', 'b'].map((name) => room.players.get(room.join(name)));
+  for (const [key, value] of Object.entries({ mode: 'duo', rerolls: 0, ...settings })) room.set(key, value);
+  room.sit(a, 'red', true);
+  room.sit(b, 'red', false);
+  room.start();
+  return {
+    room, a, b,
+    clue: (n = 9) => room.painted(room.prompt(a, 'qwertz', n), ['img']),
+    find: (kind) => room.game.cards.findIndex((c) => c.kind === kind && !c.revealed),
+    critic() {
+      let cards = 0;
+      for (; room.phase === 'critic'; cards++) room.criticStep();
+      return cards;
+    },
+  };
+}
+
+test('against the critic there are 9 own words, and she uncovers hers after each turn', () => {
+  for (const [critic, expected] of [['mild', [1, 1, 1]], ['strict', [1, 2, 1]], ['brutal', [2, 2, 2]]]) {
+    const g = duo({ critic });
+    assert.equal(g.room.left('red'), 9);
+    for (const cards of expected) {
+      assert.equal(g.room.view(g.a).game.critic.next, cards);
+      g.clue();
+      g.room.reveal(g.b, g.find('neutral'));
+      assert.equal(g.room.phase, 'critic');
+      assert.throws(() => g.room.prompt(g.a, 'x', 1), /gerade nicht/);
+      assert.equal(g.critic(), cards);
+      assert.equal(g.room.game.turn, 'red');
+    }
+  }
+});
+
+test('the critic wins with her last card, whoever uncovers it', () => {
+  const g = duo({ critic: 'brutal' });
+  for (let i = 0; i < 4; i++) {
+    g.clue();
+    g.room.reveal(g.b, g.find('neutral'));
+    g.critic();
+  }
+  assert.deepEqual([g.room.phase, g.room.game.winner, g.room.game.reason], ['over', 'blue', 'critic']);
+
+  const h = duo();
+  h.room.game.cards.filter((c) => c.kind === 'blue').slice(1).forEach((c) => (c.revealed = true));
+  h.clue();
+  h.room.reveal(h.b, h.find('blue'));
+  assert.equal(h.room.game.reason, 'critic');
+  assert.deepEqual(h.room.results, [{ won: false, left: 0, critic: 'strict' }]);
+});
+
+test('winning against the critic counts her covered cards, then the roles change', () => {
+  const g = duo();
+  g.clue();
+  for (let i = 0; i < 9; i++) g.room.reveal(g.b, g.find('red'));
+  assert.deepEqual(g.room.results, [{ won: true, left: 8, critic: 'strict' }]);
+  g.room.toLobby(g.a);
+  assert.deepEqual([g.a.master, g.b.master], [false, true]);
+});
+
+test('a new prompt gives the critic a card but keeps the clue', () => {
+  const g = duo({ rerolls: 1 });
+  g.clue(3);
+  g.room.reroll(g.a);
+  assert.equal(g.critic(), 1);
+  assert.equal(g.room.phase, 'clue');
+  assert.equal(g.room.view(g.a).game.clue.prompt, 'qwertz');
+  assert.ok(!JSON.stringify(g.room.view(g.b)).includes('qwertz'));
+  assert.equal(g.room.view(g.a).game.critic.next, 1); // no turn has passed
+  g.clue(3);
+  assert.equal(g.room.phase, 'guess');
+});
+
+test('there is no blue team against the critic', () => {
+  const room = new Room('TEST');
+  const a = room.players.get(room.join('a'));
+  room.sit(a, 'blue', true);
+  room.set('mode', 'duo');
+  assert.equal(a.team, null);
+  assert.throws(() => room.sit(a, 'blue', true), /nur ein Team/);
+});
+
 test('only the chosen one of several pictures gets out', () => {
   const g = started({ pictures: 2 });
   const job = g.room.prompt(g.master(), 'qwertz', 1);

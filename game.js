@@ -4,8 +4,26 @@ import { WORDS } from './words.js';
 
 export class GameError extends Error {}
 
-export const DEFAULT_SETTINGS = { lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true };
-const SETTINGS = { lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true] };
+export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true };
+const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true] };
+
+/** How many cards the critic uncovers after turn number `round`, from 0 on. */
+const CRITIC = { mild: () => 1, strict: (round) => 1 + (round % 2), brutal: () => 2 };
+const QUIPS = [
+  'Das hat mein Neffe schon besser gemalt. Er ist drei.',
+  'Ich habe Kaffeeflecken mit mehr Ausdruck gesehen.',
+  'Mutig. Falsch, aber mutig.',
+  'Ist das Kunst oder kann das weg? Es kann weg.',
+  'Wie viele Finger sind das? Nein, zählen Sie ruhig.',
+  'Ich nenne es: Fensterkitt auf Bildschirm.',
+  'Der Rahmen gefällt mir.',
+  'Hängen Sie es bitte andersherum. Mit dem Gesicht zur Wand.',
+  'Ein Werk, das Fragen aufwirft. Vor allem: Warum?',
+  'Mein Beileid an die Grafikkarte.',
+  'Früher mussten Künstler für so etwas noch leiden. Heute leide ich.',
+  'Ich gebe zwei Sterne. Einen für das Licht im Saal.',
+];
+
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
 
@@ -48,6 +66,7 @@ export class Room {
     this.phase = 'lobby'; // lobby, clue, painting, review, guess, over
     this.usedWords = new Set();
     this.game = null;
+    this.results = []; // of the games against the critic
     this.local = false; // see makeLocal
     this.lab = null; // picture options that replace the level, only in debug rooms
     this.touched = Date.now();
@@ -95,6 +114,17 @@ export class Room {
     return [...this.players.values()].some((p) => p.puppet);
   }
 
+  /** Playing together against the critic, who has the blue words. */
+  get duo() {
+    return this.game ? this.game.duo : this.settings.mode === 'duo';
+  }
+
+  leaveBlue() {
+    for (const p of this.players.values()) {
+      if (p.team === 'blue') Object.assign(p, { team: null, master: false });
+    }
+  }
+
   master(team) {
     return [...this.players.values()].find((p) => p.team === team && p.master);
   }
@@ -104,6 +134,7 @@ export class Room {
   sit(player, team, master) {
     if (!['red', 'blue', null].includes(team)) throw new GameError('Dieses Team gibt es nicht.');
     if (this.local) throw new GameError('In diesem Raum wird an einem Rechner gespielt.');
+    if (team === 'blue' && this.duo) throw new GameError('Zu zweit gibt es nur ein Team.');
     master = Boolean(master && team);
     const running = this.phase !== 'lobby' && this.phase !== 'over';
     // Whoever has seen the colours can't go back to guessing.
@@ -125,6 +156,7 @@ export class Room {
     if (this.phase !== 'lobby' && !this.debug) throw new GameError('Einstellungen gehen nur in der Lobby.');
     if (!Object.hasOwn(SETTINGS, key) || !SETTINGS[key].includes(value)) throw new GameError('Diese Einstellung gibt es nicht.');
     this.settings[key] = value;
+    if (key === 'mode' && this.phase === 'lobby' && this.duo) this.leaveBlue();
     if (key === 'quality') this.lab = null;
     if (key === 'lang') this.game?.cards.forEach((c) => (c.word = c.names[value]));
   }
@@ -142,7 +174,9 @@ export class Room {
     const words = shuffle(pool).slice(0, 25);
     words.forEach((w) => this.usedWords.add(w.de));
 
-    const first = randomInt(2) ? 'red' : 'blue';
+    const duo = this.settings.mode === 'duo';
+    if (duo) this.leaveBlue(); // in debug rooms the mode may have changed during the last game
+    const first = duo || randomInt(2) ? 'red' : 'blue';
     const kinds = shuffle([
       ...Array(9).fill(first),
       ...Array(8).fill(other(first)),
@@ -150,6 +184,9 @@ export class Room {
       'black',
     ]);
     this.game = {
+      duo,
+      round: 0,
+      critic: null, // { pending, words, quip } once she has acted
       turn: first,
       cards: words.map((w, i) => ({
         word: w[this.settings.lang],
@@ -171,10 +208,12 @@ export class Room {
 
   missing() {
     if (this.local) return null;
-    for (const [team, label] of [['red', 'Team Rot'], ['blue', 'Team Blau']]) {
-      if (!this.master(team)) return `${label} braucht noch einen Slopkünstler.`;
+    const teams = this.settings.mode === 'duo' ? [['red', 'Ihr']] : [['red', 'Team Rot'], ['blue', 'Team Blau']];
+    for (const [team, label] of teams) {
+      const needs = label === 'Ihr' ? 'Ihr braucht' : `${label} braucht`;
+      if (!this.master(team)) return `${needs} noch einen Slopkünstler.`;
       if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
-        return `${label} braucht noch jemanden zum Raten.`;
+        return `${needs} noch jemanden zum Raten.`;
       }
     }
     return null;
@@ -184,8 +223,21 @@ export class Room {
     // On one computer nobody is left behind when the artists stop.
     if (this.phase !== 'over' && !(player.shared && player.master)) throw new GameError('Das Spiel läuft noch.');
     if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
+    if (this.duo && this.phase === 'over') this.swapRoles();
     this.phase = 'lobby';
     this.game = null;
+  }
+
+  /** Stops everything that is still going on. */
+  toRest() {
+    this.phase = 'lobby';
+    this.game = null;
+  }
+
+  /** Two players take turns in being the Slopkünstler. */
+  swapRoles() {
+    const team = [...this.players.values()].filter((p) => p.team === 'red');
+    if (team.length === 2) for (const p of team) p.master = !p.master;
   }
 
   // --- the clue ---
@@ -239,7 +291,9 @@ export class Room {
     this.need(player, 'review', true);
     if (!this.game.clue.rerollsLeft) throw new GameError('Du darfst nicht noch einmal prompten.');
     this.game.clue.rerollsLeft--;
-    this.phase = 'clue'; // with the clue still there, so that the prompt can be changed
+    // The clue stays, so that the prompt can be changed.
+    if (this.duo) this.callCritic(1);
+    else this.phase = 'clue';
   }
 
   show(player, index) {
@@ -273,7 +327,7 @@ export class Room {
 
     if (card.kind === 'black') return this.end(other(g.turn), 'black');
     for (const team of ['red', 'blue']) {
-      if (!this.left(team)) return this.end(team, 'words');
+      if (!this.left(team)) return this.end(team, this.duo && team === 'blue' ? 'critic' : 'words');
     }
     if (card.kind !== g.turn || this.guessesLeft() === 0) this.nextTurn();
   }
@@ -295,16 +349,47 @@ export class Room {
 
   nextTurn() {
     const g = this.game;
-    g.turn = other(g.turn);
     g.clue = null;
     g.cards.forEach((c) => c.marks.clear());
-    this.phase = 'clue';
+    if (g.duo) {
+      this.callCritic(this.criticCount());
+      g.round++;
+    } else {
+      g.turn = other(g.turn);
+      this.phase = 'clue';
+    }
+  }
+
+  // --- the critic ---
+
+  criticCount() {
+    return CRITIC[this.settings.critic](this.game.round);
+  }
+
+  callCritic(count) {
+    const last = this.game.critic?.quip;
+    const quips = QUIPS.filter((q) => q !== last);
+    this.game.critic = { pending: Math.min(count, this.left('blue')), words: [], quip: quips[randomInt(quips.length)] };
+    this.phase = 'critic';
+  }
+
+  /** She uncovers one card. The caller repeats this, slowly, while the phase is 'critic'. */
+  criticStep() {
+    const { critic, cards } = this.game;
+    const own = cards.filter((c) => c.kind === 'blue' && !c.revealed);
+    const card = own[randomInt(own.length)];
+    card.revealed = true;
+    critic.words.push(card.word);
+    critic.pending--;
+    if (!this.left('blue')) this.end('blue', 'critic');
+    else if (!critic.pending) this.phase = 'clue';
   }
 
   end(winner, reason) {
     this.game.winner = winner;
     this.game.reason = reason;
     this.game.cards.forEach((c) => c.marks.clear());
+    if (this.game.duo) this.results.push({ won: winner === 'red', left: this.left('blue'), critic: this.settings.critic });
     this.phase = 'over';
   }
 
@@ -339,6 +424,8 @@ export class Room {
     const view = {
       code: this.code,
       local: this.local,
+      duo: this.duo,
+      results: this.results,
       phase: this.phase,
       settings: this.settings,
       lab: this.lab !== null,
@@ -357,6 +444,7 @@ export class Room {
       turn: g.turn,
       winner: g.winner,
       reason: g.reason,
+      critic: g.duo ? { ...g.critic, next: this.criticCount() } : null,
       painting: g.job
         ? { done: g.job.images.length, count: g.job.count }
         : this.phase === 'review' ? { done: g.clue.images.length, count: g.clue.images.length } : null,
