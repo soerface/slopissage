@@ -388,6 +388,8 @@ function put(selector, html) {
   element.lastHtml = html;
 }
 
+let page; // what is being shown
+
 function render(before) {
   const screen = !state ? 'home' : state.phase === 'lobby' ? 'lobby' : 'play';
   document.body.dataset.screen = screen;
@@ -408,6 +410,11 @@ function render(before) {
     put('#board', board(before));
     put('#below', below());
   }
+
+  // All pages are one document, so a new one would start where the last one was scrolled to.
+  const next = state ? `${state.code} ${screen}` : `home ${roomInUrl()}`;
+  if (page !== undefined && page !== next) scrollTo(0, 0);
+  page = next;
 }
 
 // The pictures are painted on a computer that isn't always on.
