@@ -56,6 +56,7 @@ Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Außerdem:
 | `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume im Speicher |
 | `painter.js` | Prompt → Bild, Qualitätsstufen |
 | `words.js` | Wortliste deutsch/englisch |
+| `public/sounds.js` | Soundeffekte, im Browser erzeugt |
 | `public/lab.js` | Bildlabor des Debug-Modus |
 | `public/` | Oberfläche, ohne Build-Schritt (`vendor/qrcode.mjs`: qrcode-generator 2.0.4, MIT) |
 

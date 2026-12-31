@@ -1,4 +1,5 @@
 import { openLab } from './lab.js';
+import { muted, play, soundsFor, toggleSound, unlock } from './sounds.js';
 import qrcode from './vendor/qrcode.mjs';
 
 const $ = (selector) => document.querySelector(selector);
@@ -99,6 +100,8 @@ function connect(code, token) {
     state = JSON.parse(event.data);
     if (before?.phase !== state.phase) restartSlides();
     render(before);
+    // On one computer both windows share the speakers, so only the Slopkünstler's plays.
+    if (side !== 'raten') play(soundsFor(before, state));
     followTurn();
   });
   stream.addEventListener('quit', () => {
@@ -433,6 +436,8 @@ function topBar() {
         <span class="blue">${game.left.blue}<small> ${state.duo ? 'Kritikerin' : 'Blau'}</small></span>
       </div>` : ''}
       ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
+      ${side === 'raten' ? '' : `<button class="quiet sound" data-do="sound" aria-pressed="${!muted()}" aria-label="Ton" title="${muted() ? 'Ton einschalten' : 'Ton ausschalten'}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="${muted() ? 'M16 9l6 6M22 9l-6 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`}
       ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>'
         : !state.local ? '<button class="quiet" data-do="leave">Verlassen</button>'
         : game ? '<button class="quiet" data-do="stop">Spiel beenden</button>'
@@ -787,6 +792,10 @@ const DO = {
   invite: showInvite,
   local: startLocal,
   guessers: openGuessers,
+  sound: () => {
+    toggleSound();
+    render(state);
+  },
   // Not confirm(), browsers may leave full screen for it.
   stop: () => (state.phase === 'over' ? act('lobby') : $('#stop').showModal()),
   stopped: (_, button) => {
@@ -811,6 +820,8 @@ const DO = {
     button.textContent = (await copy(inviteLink())) ? 'Kopiert' : 'Kopieren ging nicht';
   },
 };
+
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, unlock);
 
 document.addEventListener('click', (event) => {
   if (event.target.matches('dialog')) return event.target.close(); // next to its content

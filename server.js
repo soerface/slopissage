@@ -14,6 +14,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/sounds.js': ['sounds.js', 'text/javascript; charset=utf-8'],
   '/lab.js': ['lab.js', 'text/javascript; charset=utf-8'],
   '/vendor/qrcode.mjs': ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],

@@ -405,3 +405,7 @@ dialog::backdrop { background: #000c; }
 .art.still { cursor: default; }
 .team .art.still { width: min(11rem, 100%); justify-self: center; border: 6px solid var(--gold); }
 .quip { font: italic 1.15rem/1.35 var(--serif); }
+
+header .sound { width: 44px; padding: 10px; flex: none; }
+header .sound svg { display: block; width: 100%; }
+@media (max-width: 480px) { header .sound { width: 32px; padding: 5px; } }
