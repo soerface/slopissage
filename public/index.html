@@ -11,14 +11,14 @@
 <div id="top"></div>
 <main id="main"></main>
 <div id="toast" role="alert"></div>
-<dialog id="zoom"><button data-do="close" aria-label="Schließen"><img alt="Der Hinweis in groß"></button></dialog>
+<dialog id="zoom"><button data-do="close" data-t-label="Schließen"><img alt=""></button></dialog>
 <dialog id="invite"></dialog>
 <dialog id="phone"></dialog>
 <dialog id="stop"><div class="plaque">
-  <h2>Spiel beenden?</h2>
-  <p>Die laufende Partie ist dann weg. Ihr kommt zurück zu den Einstellungen.</p>
-  <button class="main" data-do="stopped">Spiel beenden</button>
-  <button data-do="close">Weiterspielen</button>
+  <h2 data-t="Spiel beenden?"></h2>
+  <p data-t="Die laufende Partie ist dann weg. Ihr kommt zurück zu den Einstellungen."></p>
+  <button class="main" data-do="stopped" data-t="Spiel beenden"></button>
+  <button data-do="close" data-t="Weiterspielen"></button>
 </div></dialog>
 <script type="module" src="/app.js"></script>
 </body>

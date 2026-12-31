@@ -407,3 +407,9 @@ footer a { color: inherit; }
 .scene .hair { fill: #5b4632; }
 .scene .wood { fill: var(--gold-dark); }
 .scene .arm { fill: #a67c2c; }
+
+.languages { display: flex; justify-content: flex-end; }
+.languages button { min-height: 36px; padding: .2rem .8rem; font-size: .88rem; background: none; color: inherit; border-color: #ffffff40; border-radius: 0; }
+.languages button:first-child { border-radius: 4px 0 0 4px; }
+.languages button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
+.languages [aria-pressed=true], .languages button:hover:not(:disabled) { background: var(--ivory); color: var(--ink); }

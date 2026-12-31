@@ -9,8 +9,8 @@ und die anderen sehen nur das Bild und die Anzahl der gemeinten Wörter.
 Gespielt wird mit zwei Teams oder gemeinsam gegen die Kritikerin, jeder am eigenen Gerät oder alle
 zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 
-*In English: a party game in German where a bad local image AI paints the clues, playable at
-[slopissage.soerface.de](https://slopissage.soerface.de). The words on the table are also available in English.*
+*In English: a party game where a bad local image AI paints the clues, in English and German, playable at
+[slopissage.soerface.de](https://slopissage.soerface.de). The language can be switched on the home page.*
 
 ## Selbst betreiben
 
@@ -83,6 +83,7 @@ Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 | `studio.js` | Warteschlange der Bilder und die Schnittstelle für Painter |
 | `limits.js`, `metrics.js`, `token.js`, `png.js` | Limits, Statistik, Schlüssel der Painter, Metadaten entfernen |
 | `words.js` | Wortlisten deutsch und englisch, fast nur Wörter mit mehreren Bedeutungen |
+| `public/i18n.js` | Englische Übersetzung. Schlüssel sind die deutschen Texte im Code, ein Test findet vergessene |
 | `public/` | Oberfläche, ohne Build-Schritt |
 | `painter/` | Worker, Bild-KI und Qualitätsstufen |
 

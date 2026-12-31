@@ -21,6 +21,7 @@ const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/sounds.js': ['sounds.js', 'text/javascript; charset=utf-8'],
   '/vendor/qrcode.mjs': ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
@@ -64,13 +65,15 @@ metrics.gauge('slopissage_rooms', 'Open rooms.', () => rooms.size);
 metrics.gauge('slopissage_connections', 'Connected windows.', () => [...streams.values()].reduce((sum, s) => sum + s.size, 0));
 metrics.gauge('slopissage_image_bytes', 'Memory used by pictures.', () => imageBytes);
 
-function newRoom() {
+/** `lang` is the language of whoever opens it, and the first choice for the words on the table. */
+function newRoom(lang) {
   if (rooms.size >= MAX_ROOMS) throw new GameError('Gerade sind zu viele Räume offen.');
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
   let code;
   do code = Array.from({ length: 4 }, () => letters[randomInt(letters.length)]).join('');
   while (rooms.has(code));
   const room = new Room(code);
+  if (lang === 'de' || lang === 'en') room.set('lang', lang);
   rooms.set(code, room);
   streams.set(code, new Map());
   metrics.rooms.add(1);
@@ -283,14 +286,14 @@ async function handle(req, res) {
   if (req.method === 'GET' && path === '/api/status') return reply(res, 200, { open: studio.open });
   if (req.method === 'POST' && path === '/api/rooms') {
     allow('rooms', client);
-    const { name, local } = await readJson(req);
+    const { name, local, lang } = await readJson(req);
     if (local === true) {
-      const room = newRoom();
+      const room = newRoom(lang);
       return reply(res, 200, { code: room.code, ...room.makeLocal() });
     }
     const probe = new Room('');
     probe.join(name); // don't open a room for an invalid name
-    const room = newRoom();
+    const room = newRoom(lang);
     return reply(res, 200, { code: room.code, token: room.join(name) });
   }
 
@@ -328,7 +331,7 @@ const server = createServer((req, res) => {
   handle(req, res).catch((error) => {
     const expected = error instanceof GameError;
     if (!expected) console.error(error);
-    if (!res.headersSent) reply(res, error instanceof Refused ? 429 : expected ? 400 : 500, { error: expected ? error.message : 'Da ist etwas kaputtgegangen.' });
+    if (!res.headersSent) reply(res, error instanceof Refused ? 429 : expected ? 400 : 500, expected ? { error: error.text, params: error.params } : { error: 'Da ist etwas kaputtgegangen.' });
     else res.end();
   });
 });

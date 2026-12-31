@@ -1,3 +1,4 @@
+import { LANGUAGES, chooseLanguage, currentLanguage, loadLanguage, t } from './i18n.js';
 import { muted, play, soundsFor, toggleSound, unlock } from './sounds.js';
 import qrcode from './vendor/qrcode.mjs';
 
@@ -7,18 +8,20 @@ const TEAM = { red: 'Rot', blue: 'Blau' };
 const NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 // How to speak of the team that has the turn. Against the critic there is only one.
-const turnTitle = () => (state.duo ? 'Ihr seid dran' : `Team ${TEAM[state.game.turn]} ist dran`);
-const guessTitle = () => (state.duo ? 'Jetzt wird geraten' : `Team ${TEAM[state.game.turn]} rät`);
-const clueTitle = (c) => (state.duo ? wordCount(c.number) : `${TEAM[c.team]}, ${wordCount(c.number)}`);
+const turnTitle = () => (state.duo ? t('Ihr seid dran') : t('Team {team} ist dran', { team: t(TEAM[state.game.turn]) }));
+const guessTitle = () => (state.duo ? t('Jetzt wird geraten') : t('Team {team} rät', { team: t(TEAM[state.game.turn]) }));
+const clueTitle = (c) => (state.duo ? wordCount(c.number) : `${t(TEAM[c.team])}, ${wordCount(c.number)}`);
 
 function outcome() {
   const { winner, reason, left } = state.game;
   if (!state.duo) {
-    const loser = TEAM[winner === 'red' ? 'blue' : 'red'];
-    return [`Team ${TEAM[winner]} gewinnt`, reason === 'black' ? `Team ${loser} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.'];
+    const loser = t(TEAM[winner === 'red' ? 'blue' : 'red']);
+    return [t('Team {team} gewinnt', { team: t(TEAM[winner]) }), reason === 'black' ? t('Team {team} hat die schwarze Karte erwischt.', { team: loser }) : t('Alle Wörter gefunden.')];
   }
-  if (winner === 'red') return ['Die Ausstellung ist gerettet', `Alle Wörter gefunden, und ${plural(left.blue, 'Karte', 'Karten')} der Kritikerin ${left.blue === 1 ? 'war' : 'waren'} noch verdeckt.`];
-  return ['Die Ausstellung ist geplatzt', reason === 'black' ? 'Ihr habt die schwarze Karte erwischt.' : 'Alle Karten der Kritikerin liegen offen.'];
+  if (winner === 'red') return [t('Die Ausstellung ist gerettet'), t(left.blue === 1
+    ? 'Alle Wörter gefunden, und {cards} der Kritikerin war noch verdeckt.'
+    : 'Alle Wörter gefunden, und {cards} der Kritikerin waren noch verdeckt.', { cards: plural(left.blue, t('Karte'), t('Karten')) })];
+  return [t('Die Ausstellung ist geplatzt'), reason === 'black' ? t('Ihr habt die schwarze Karte erwischt.') : t('Alle Karten der Kritikerin liegen offen.')];
 }
 
 /** The best result so far against a critic this strict. */
@@ -27,11 +30,11 @@ function record() {
   const games = state.results.filter((g) => g.critic === critic);
   if (!games.length) return '';
   const best = Math.max(0, ...games.filter((g) => g.won).map((g) => g.left));
-  const label = SETTINGS.critic[1].find(([value]) => value === critic)[1];
-  return `${label}: ${plural(games.length, 'Partie', 'Partien')}, ${best ? `Rekord ${plural(best, 'verdeckte Karte', 'verdeckte Karten')}` : 'noch kein Sieg'}.`;
+  const label = t(SETTINGS.critic[1].find(([value]) => value === critic)[1]);
+  return `${label}: ${plural(games.length, t('Partie'), t('Partien'))}, ${best ? t('Rekord {cards}', { cards: plural(best, t('verdeckte Karte'), t('verdeckte Karten')) }) : t('noch kein Sieg')}.`;
 }
 
-const CRITIC_ART = `<svg class="critic" viewBox="0 0 200 200" role="img" aria-label="Die Kritikerin">
+const criticArt = () => `<svg class="critic" viewBox="0 0 200 200" role="img" aria-label="${t('Die Kritikerin')}">
   <rect width="200" height="200" fill="#c9dcf0"/><path d="M28 200c4-44 38-58 72-58s68 14 72 58z" fill="#17150f"/><path d="M80 128h40v26c-10 10-30 10-40 0z" fill="#e2b99a"/><path d="M76 142c14 12 34 12 48 0v16c-14 10-34 10-48 0z" fill="#17150f"/>
   <circle cx="100" cy="26" r="20" fill="#8d877b"/><path d="M50 92c-6-46 20-62 50-62s56 16 50 62c-6-20-20-32-50-32s-44 12-50 32z" fill="#8d877b"/><ellipse cx="100" cy="92" rx="44" ry="50" fill="#f0cdb0"/>
   <path d="M58 82c-4-34 18-44 42-44s46 10 42 44c-10-18-24-24-42-24s-32 6-42 24z" fill="#8d877b"/><path d="M66 74l26 8M134 70l-24 12" stroke="#2a241b" stroke-width="5" stroke-linecap="round"/>
@@ -42,7 +45,7 @@ const CRITIC_ART = `<svg class="critic" viewBox="0 0 200 200" role="img" aria-la
 function criticText() {
   const { words, pending } = state.game.critic;
   const shown = words.map((w) => `<span class="chip blue">${esc(w)}</span>`).join(' ');
-  return `${words.length ? `Sie deckt auf: ${shown}` : ''} ${pending ? `Noch ${plural(pending, 'Karte', 'Karten')} …` : ''}`;
+  return `${words.length ? t('Sie deckt auf: {words}', { words: shown }) : ''} ${pending ? t('Noch {cards} …', { cards: plural(pending, t('Karte'), t('Karten')) }) : ''}`;
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -70,10 +73,10 @@ async function post(path, body) {
   try {
     res = await fetch(path, { method: 'POST', body: JSON.stringify(body) });
   } catch {
-    throw new Error('Keine Verbindung zum Server.');
+    throw new Error(t('Keine Verbindung zum Server.'));
   }
-  const data = await res.json().catch(() => ({ error: 'Der Server antwortet nicht richtig.' }));
-  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
+  const data = await res.json().catch(() => ({ error: t('Der Server antwortet nicht richtig.') }));
+  if (!res.ok) throw Object.assign(new Error(t(data.error, data.params)), { status: res.status });
   return data;
 }
 
@@ -114,7 +117,7 @@ function connect(code, token) {
     }
     if (screen) window.close(); // works, as the other window has opened it
   });
-  stream.addEventListener('problem', (event) => toast(JSON.parse(event.data)));
+  stream.addEventListener('problem', (event) => toast(t(JSON.parse(event.data))));
   stream.onerror = () => {
     document.body.classList.add('offline');
     // The browser retries by itself, unless the server refused or the page is being closed.
@@ -133,7 +136,7 @@ async function reconnect(failed) {
       localStorage.removeItem(tokenKey(code));
       if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
       leave();
-      return toast('Diesen Raum gibt es nicht mehr.');
+      return toast(t('Diesen Raum gibt es nicht mehr.'));
     }
     return setTimeout(reconnect, 3000, failed);
   }
@@ -151,9 +154,9 @@ function leave() {
 async function enter(create) {
   const name = $('#name').value;
   const code = create ? '' : ($('#code')?.value ?? roomInUrl()).trim().toUpperCase();
-  if (!create && !/^[A-Z]{4}$/.test(code)) return toast('Der Raumcode hat vier Buchstaben.');
+  if (!create && !/^[A-Z]{4}$/.test(code)) return toast(t('Der Raumcode hat vier Buchstaben.'));
   try {
-    const joined = await post(create ? '/api/rooms' : `/api/rooms/${code}/join`, { name });
+    const joined = await post(create ? '/api/rooms' : `/api/rooms/${code}/join`, { name, lang: currentLanguage() });
     localStorage.setItem(`name-${slot}`, name);
     localStorage.setItem(tokenKey(joined.code), joined.token);
     localStorage.setItem(lastRoom, joined.code);
@@ -170,7 +173,7 @@ const localHash = (code, which) => `local-${code}-${which}`;
 
 async function startLocal() {
   try {
-    const { code, artists, guessers } = await post('/api/rooms', { local: true });
+    const { code, artists, guessers } = await post('/api/rooms', { local: true, lang: currentLanguage() });
     localStorage.setItem(`local-${code}`, JSON.stringify({ kunst: artists, raten: guessers }));
     localStorage.setItem(lastRoom, localHash(code, 'kunst'));
     location.hash = localHash(code, 'kunst');
@@ -190,7 +193,7 @@ function sceneArt() {
   const body = '<path d="M-17 34c0-15 7-22 17-22s17 7 17 22z"/>';
   const artist = (x, team) => `<g class="${team}" transform="translate(${x} 120)">${body}<circle class="skin" r="10.5"/><path class="hair" d="M-10.5-1a10.5 10.5 0 0 1 21 0c-5-5-16-5-21 0z"/></g>`;
   const guesser = (x, y, team) => `<g class="${team}" transform="translate(${x} ${y})">${body}<circle class="hair" r="10.5"/></g>`;
-  return `<svg class="scene" viewBox="0 0 340 236" role="img" aria-label="Alle schauen auf den Fernseher, die beiden Slopkünstler sitzen am Laptop">
+  return `<svg class="scene" viewBox="0 0 340 236" role="img" aria-label="${t('Alle schauen auf den Fernseher, die beiden Slopkünstler sitzen am Laptop')}">
     <rect class="wall" width="340" height="236" rx="4"/><rect class="dark" y="196" width="340" height="40"/>
     <rect class="gold" x="92" y="14" width="224" height="112" rx="3"/><rect class="dark" x="98" y="20" width="212" height="100"/>
     <rect class="paper frame-line" x="106" y="29" width="74" height="74"/><path class="squiggle" d="M126 76c4-20 20-24 26-10 3 9-9 13-12 6M122 78h34c6 0 8-6 7-12"/>
@@ -204,16 +207,16 @@ function sceneArt() {
 
 function explainPhone() {
   $('#phone').innerHTML = `<div class="plaque">
-    <h2>Dafür braucht ihr einen Rechner</h2>
+    <h2>${t('Dafür braucht ihr einen Rechner')}</h2>
     ${sceneArt()}
     <dl>
-      <dt class="tv">Fernseher</dt><dd>Alle sehen das Bild und raten.</dd>
-      <dt>Laptop</dt><dd>${state.duo ? 'Der Slopkünstler sieht die Farben und schreibt die Prompts.' : 'Die Slopkünstler sehen die Farben und schreiben die Prompts.'}</dd>
+      <dt class="tv">${t('Fernseher')}</dt><dd>${t('Alle sehen das Bild und raten.')}</dd>
+      <dt>${t('Laptop')}</dt><dd>${state.duo ? t('Der Slopkünstler sieht die Farben und schreibt die Prompts.') : t('Die Slopkünstler sehen die Farben und schreiben die Prompts.')}</dd>
     </dl>
-    <p>Du bist anscheinend am Handy. Dort könnt ihr <b>online</b> spielen, auch wenn ihr zusammensitzt: Jeder nimmt das eigene Handy.</p>
-    <button class="main" data-do="online">Online spielen</button>
-    <button data-do="close">Schließen</button>
-    <button class="quiet" data-do="anyway">Ratefenster trotzdem öffnen</button></div>`;
+    <p>${t('Du bist anscheinend am Handy. Dort könnt ihr {online} spielen, auch wenn ihr zusammensitzt: Jeder nimmt das eigene Handy.', { online: `<b>${t('online')}</b>` })}</p>
+    <button class="main" data-do="online">${t('Online spielen')}</button>
+    <button data-do="close">${t('Schließen')}</button>
+    <button class="quiet" data-do="anyway">${t('Ratefenster trotzdem öffnen')}</button></div>`;
   $('#phone').showModal();
   $('#phone').scrollTop = 0;
 }
@@ -222,7 +225,7 @@ let wantsOnline = false;
 
 const openGuessers = () => {
   const url = `${location.pathname}#${localHash(session.code, 'raten')}`;
-  if (!window.open(url, `slopissage-${session.code}`, 'popup,width=1280,height=800')) toast('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.');
+  if (!window.open(url, `slopissage-${session.code}`, 'popup,width=1280,height=800')) toast(t('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.'));
 };
 
 const otherWindow = () => state.players.find((p) => p.shared && p.id !== state.you.id);
@@ -231,17 +234,17 @@ function localLobby() {
   const ready = otherWindow().online;
   return `<div class="lobby">
     <div class="plaque">
-      <h2>An einem Rechner spielen</h2>
+      <h2>${t('An einem Rechner spielen')}</h2>
       <ol>
-        <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Es zeigt das Spiel nur an.</li>
-        <li>${state.duo ? 'Vor diesem Fenster hier sitzt der Slopkünstler und klickt auch an, was geraten wird.' : 'Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.'}</li>
-        <li>Hier seht ihr die Farben der Karten, also gut abschirmen.</li>
+        <li>${t('Öffne das Ratefenster und zieh es auf den großen Bildschirm. Es zeigt das Spiel nur an.')}</li>
+        <li>${state.duo ? t('Vor diesem Fenster hier sitzt der Slopkünstler und klickt auch an, was geraten wird.') : t('Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.')}</li>
+        <li>${t('Hier seht ihr die Farben der Karten, also gut abschirmen.')}</li>
       </ol>
-      ${ready ? '<p class="ready">✓ Ratefenster ist offen</p>' : '<button class="main" data-do="guessers">Ratefenster öffnen</button>'}
+      ${ready ? `<p class="ready">${t('✓ Ratefenster ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button>`}
     </div>
     <div class="plaque settings">${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
-    <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>Spiel starten</button>
-      <p>${ready ? 'Es kann losgehen.' : 'Es fehlt noch das Ratefenster.'}</p></div>
+    <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>${t('Spiel starten')}</button>
+      <p>${ready ? t('Es kann losgehen.') : t('Es fehlt noch das Ratefenster.')}</p></div>
   </div>`;
 }
 
@@ -264,27 +267,27 @@ function restartSlides() {
 function screenLobby() {
   return `
     <section class="welcome">
-      <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
-      <p class="soon">Gleich geht es los</p>
+      <div class="frame"><div class="title"><h1>Slopissage</h1><p>${t('KI-Kunst zum Fremdschämen')}</p></div></div>
+      <p class="soon">${t('Gleich geht es los')}</p>
     </section>
     <section class="plaque howto">
-      <h2>So wird gespielt</h2>
+      <h2>${t('So wird gespielt')}</h2>
       <ol>${state.duo ? `
-        <li>Der Slopkünstler kennt eure 9 Wörter und lässt eine schlechte KI Bilder dazu malen.</li>
-        <li>Wer rät, sieht nur das Bild und wie viele Wörter gemeint sind.</li>
-        <li>Nach jedem Zug deckt die Kritikerin eigene Karten auf. Liegen alle 8 offen, ist die Ausstellung geplatzt.</li>
-        <li>Neu prompten schenkt ihr eine Karte. Die schwarze Karte verliert sofort.</li>` : `
-        <li>Zwei Teams suchen ihre Wörter unter 25 Karten.</li>
-        <li>Euer Slopkünstler kennt sie und lässt eine schlechte KI ein Bild dazu malen.</li>
-        <li>Ihr seht nur das Bild und wie viele Wörter gemeint sind. Ruft, welche Karten es sein könnten!</li>
-        <li>Fremde und neutrale Karten beenden den Zug. Die schwarze Karte verliert das Spiel.</li>`}
+        <li>${t('Der Slopkünstler kennt eure 9 Wörter und lässt eine schlechte KI Bilder dazu malen.')}</li>
+        <li>${t('Wer rät, sieht nur das Bild und wie viele Wörter gemeint sind.')}</li>
+        <li>${t('Nach jedem Zug deckt die Kritikerin eigene Karten auf. Liegen alle 8 offen, ist die Ausstellung geplatzt.')}</li>
+        <li>${t('Neu prompten schenkt ihr eine Karte. Die schwarze Karte verliert sofort.')}</li>` : `
+        <li>${t('Zwei Teams suchen ihre Wörter unter 25 Karten.')}</li>
+        <li>${t('Euer Slopkünstler kennt sie und lässt eine schlechte KI ein Bild dazu malen.')}</li>
+        <li>${t('Ihr seht nur das Bild und wie viele Wörter gemeint sind. Ruft, welche Karten es sein könnten!')}</li>
+        <li>${t('Fremde und neutrale Karten beenden den Zug. Die schwarze Karte verliert das Spiel.')}</li>`}
       </ol>
     </section>
     <section class="chosen">${settingsBar()}</section>`;
 }
 
 const chips = (guesses) => guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('');
-const wordCount = (n) => plural(n, 'Wort', 'Wörter');
+const wordCount = (n) => plural(n, t('Wort'), t('Wörter'));
 
 /** A spinner only for the picture that is being painted right now, the next ones just have a number. */
 const unpainted = (i, done) => (i === done ? '<div class="blank painting"><i></i></div>' : `<div class="blank queued">${i + 1}</div>`);
@@ -303,38 +306,36 @@ function screenStage() {
   const past = [...game.history].reverse();
   let art;
   if (phase === 'guess') {
-    art = `<img src="/img/${game.clue.image}" alt="Der gemalte Hinweis">`;
+    art = `<img src="/img/${game.clue.image}" alt="${t('Der gemalte Hinweis')}">`;
   } else if (phase === 'critic') {
-    art = `${CRITIC_ART}<div class="caption"><q>${esc(game.critic.quip)}</q></div>`;
+    art = `${criticArt()}<div class="caption"><q>${esc(t(game.critic.quip))}</q></div>`;
   } else if (game.painting?.count > 1) {
     art = progressGrid(game.painting);
   } else if (past.length) {
     const c = past[slide % past.length];
-    art = `<img src="/img/${c.image}" alt="Früherer Hinweis">
+    art = `<img src="/img/${c.image}" alt="${t('Früherer Hinweis')}">
       <div class="caption"><b class="chip ${c.team}">${clueTitle(c)}</b> ${chips(c.guesses)}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</div>`;
   } else if (phase === 'painting') {
-    art = '<div class="blank painting"><i></i></div>';
-  } else {
-    art = '<div class="blank"><strong>Hier hängt gleich Kunst</strong><span>Oder etwas in der Art.</span></div>';
+    art = '<div class="blank painting"><i></i></div>'; } else { art = `<div class="blank"><strong>${t('Hier hängt gleich Kunst')}</strong><span>${t('Oder etwas in der Art.')}</span></div>`;
   }
 
   let label;
   if (phase === 'guess') {
     const left = game.clue.guessesLeft;
     label = `<h2 class="${game.turn}">${guessTitle()}</h2>
-      <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? 'Wort' : 'Wörter'} <small>noch ${plural(left, 'Versuch', 'Versuche')}</small></p>`;
+      <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? t('Wort') : t('Wörter')} <small>${t('noch {guesses}', { guesses: plural(left, t('Versuch'), t('Versuche')) })}</small></p>`;
   } else if (phase === 'over') {
     const [title, why] = outcome();
     label = `<h2 class="${game.winner}">${title}</h2><p>${why}</p>${state.duo ? `<p>${record()}</p>` : ''}`;
   } else if (phase === 'critic') {
-    label = `<h2 class="blue">Die Kritikerin ist dran</h2><p>${criticText()}</p>`;
+    label = `<h2 class="blue">${t('Die Kritikerin ist dran')}</h2><p>${criticText()}</p>`;
   } else {
     const { done, count } = game.painting ?? {};
     const doing = {
-      clue: 'Der Slopkünstler denkt sich einen Prompt aus.',
-      painting: count > 1 ? `Die KI malt: ${done} von ${count} Bildern fertig.` : 'Die KI malt …',
-      review: count > 1 ? 'Alle Bilder sind fertig. Der Slopkünstler sucht eins aus.' : 'Der Slopkünstler begutachtet das Ergebnis.',
+      clue: t('Der Slopkünstler denkt sich einen Prompt aus.'),
+      painting: count > 1 ? t('Die KI malt: {done} von {count} Bildern fertig.', { done, count }) : t('Die KI malt …'),
+      review: count > 1 ? t('Alle Bilder sind fertig. Der Slopkünstler sucht eins aus.') : t('Der Slopkünstler begutachtet das Ergebnis.'),
     }[phase];
     label = `<h2 class="${game.turn}">${turnTitle()}</h2><p>${doing}</p>`;
   }
@@ -356,12 +357,7 @@ function moveStrip() {
   const hidden = Math.max(0, list.scrollWidth - $('#strip').clientWidth);
   list.style.setProperty('--hidden', `${-hidden}px`);
   list.style.animationDuration = `${10 + hidden / 25}s`;
-  list.classList.toggle('moving', hidden > 0);
-}
-
-function renderScreen(before) {
-  if (!state.game) return put('#main', screenLobby());
-  put('#main', '<section id="stage"></section><section id="board"></section><section id="strip"></section>');
+  list.classList.toggle('moving', hidden > 0); } function renderScreen(before) { if (!state.game) return put('#main', screenLobby()); put('#main', '<section id="stage"></section><section id="board"></section><section id="strip"></section>');
   put('#stage', screenStage());
   put('#board', board(before));
   put('#strip', screenStrip());
@@ -402,7 +398,7 @@ function render(before) {
   if (screen === 'home') put('#main', home());
   if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
   if (screen === 'play') {
-    put('#main', '<section id="stage"></section><section id="board"></section><section id="options" aria-label="Einstellungen"></section><section id="below"></section>');
+    put('#main', `<section id="stage"></section><section id="board"></section><section id="options" aria-label="${t('Einstellungen')}"></section><section id="below"></section>`);
     put('#stage', stage());
     showNumbers();
     showChosen();
@@ -418,7 +414,7 @@ function render(before) {
 }
 
 // The pictures are painted on a computer that isn't always on.
-const CLOSED = '<p class="closed"><b>Das Atelier hat geschlossen.</b> Gerade ist kein Rechner da, der malen kann. Schaut später noch einmal vorbei.</p>';
+const closed = () => `<p class="closed"><b>${t('Das Atelier hat geschlossen.')}</b> ${t('Gerade ist kein Rechner da, der malen kann. Schaut später noch einmal vorbei.')}</p>`;
 let studioOpen = true;
 
 async function askStudio() {
@@ -432,24 +428,22 @@ async function askStudio() {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = you.shared ? 'Slopkünstler' : !you.team ? 'schaut zu' : you.master ? (state.duo ? 'Slopkünstler' : `Slopkünstler ${TEAM[you.team]}`) : state.duo ? 'rät' : `Team ${TEAM[you.team]}`;
+  const role = you.shared ? t('Slopkünstler') : !you.team ? t('schaut zu') : you.master ? (state.duo ? t('Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[you.team]) })) : state.duo ? t('rät') : t('Team {team}', { team: t(TEAM[you.team]) });
   return `
     <header>
-      ${state.local ? '' : `<button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>`}
+      ${state.local ? '' : `<button class="code" data-do="invite" title="${t('Andere einladen')}"><small>${t('Raum')}</small> ${code}</button>`}
       ${game ? `<div class="score">
-        <span class="red">${game.left.red}<small> ${state.duo ? 'Eure' : 'Rot'}</small></span>
-        <span class="blue">${game.left.blue}<small> ${state.duo ? 'Kritikerin' : 'Blau'}</small></span>
+        <span class="red">${game.left.red}<small> ${state.duo ? t('Eure') : t('Rot')}</small></span>
+        <span class="blue">${game.left.blue}<small> ${state.duo ? t('Kritikerin') : t('Blau')}</small></span>
       </div>` : ''}
       ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
-      ${side === 'raten' ? '' : `<button class="quiet sound" data-do="sound" aria-pressed="${!muted()}" aria-label="Ton" title="${muted() ? 'Ton einschalten' : 'Ton ausschalten'}">
+      ${side === 'raten' ? '' : `<button class="quiet sound" data-do="sound" aria-pressed="${!muted()}" aria-label="${t('Ton')}" title="${muted() ? t('Ton einschalten') : t('Ton ausschalten')}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="${muted() ? 'M16 9l6 6M22 9l-6 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`}
-      ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>'
-        : !state.local ? '<button class="quiet" data-do="leave">Verlassen</button>'
-        : game ? '<button class="quiet" data-do="stop">Spiel beenden</button>'
-        : '<button class="quiet" data-do="quit">Slopissage beenden</button>'}
+      ${side === 'raten' ? `<button class="quiet" data-do="fullscreen">${t('Vollbild')}</button>` : !state.local ? `<button class="quiet" data-do="leave">${t('Verlassen')}</button>` : game ? `<button class="quiet" data-do="stop">${t('Spiel beenden')}</button>`
+        : `<button class="quiet" data-do="quit">${t('Slopissage beenden')}</button>`}
     </header>
-    <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>
-    ${state.open ? '' : CLOSED}`;
+    <p class="lost">${t('Verbindung unterbrochen, ich versuche es weiter.')}</p>
+    ${state.open ? '' : closed()}`;
 }
 
 const MODE_ART = {
@@ -461,74 +455,79 @@ const MODE_ART = {
     <path d="M83 33c6-18 11 8 17-5s10 7 17-7" class="squiggle"/><rect x="26" y="38" width="28" height="48" rx="4" class="red"/><rect x="30" y="44" width="20" height="34" class="paper"/><rect x="146" y="38" width="28" height="48" rx="4" class="blue"/><rect x="150" y="44" width="20" height="34" class="paper"/></svg>`,
 };
 
+/** Shown on the home page, which everybody passes. */
+const languageSwitch = () => `<div class="languages" role="group" aria-label="${t('Sprache')}">${Object.entries(LANGUAGES)
+  .map(([code, name]) => `<button lang="${code}" data-do="language" data-code="${code}" aria-pressed="${code === currentLanguage()}">${name}</button>`)
+  .join('')}</div>`;
+
+/** Texts of index.html and everything else that is not rendered anew all the time. */
+function applyLanguage() {
+  document.documentElement.lang = currentLanguage();
+  for (const element of document.querySelectorAll('[data-t]')) element.textContent = t(element.dataset.t);
+  for (const element of document.querySelectorAll('[data-t-label]')) element.setAttribute('aria-label', t(element.dataset.tLabel));
+}
+
 function home() {
   const invited = roomInUrl();
   const last = localStorage.getItem(lastRoom);
   const name = esc(localStorage.getItem(`name-${slot}`) ?? '');
-  const nameField = `<label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>`;
+  const nameField = `<label>${t('Dein Name')} <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>`;
   return `
     <div class="home ${invited ? '' : 'wide'}">
-      ${studioOpen ? '' : CLOSED}
-      <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
-      ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? 'Zurück zum Spiel an diesem Rechner' : `Zurück in Raum ${last}`}</button>` : ''}
+      ${languageSwitch()}
+      ${studioOpen ? '' : closed()}
+      <div class="frame"><div class="title"><h1>Slopissage</h1><p>${t('KI-Kunst zum Fremdschämen')}</p></div></div>
+      ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? t('Zurück zum Spiel an diesem Rechner') : t('Zurück in Raum {code}', { code: last })}</button>` : ''}
       ${invited ? `<form class="plaque" data-form="join">${nameField}
-        <button class="main">Raum ${invited} betreten</button>
-        <button type="button" class="quiet" data-do="forget">Zur Startseite</button></form>` : `<div class="modes">
+        <button class="main">${t('Raum {code} betreten', { code: invited })}</button>
+        <button type="button" class="quiet" data-do="forget">${t('Zur Startseite')}</button></form>` : `<div class="modes">
         <section class="plaque">
           ${MODE_ART.local}
-          <h2>An einem Rechner</h2>
-          <p>Ihr sitzt alle zusammen. Ein Fenster kommt auf den Fernseher oder die Leinwand, vor dem anderen sitzen die beiden Slopkünstler.</p>
+          <h2>${t('An einem Rechner')}</h2>
+          <p>${t('Ihr sitzt alle zusammen. Ein Fenster kommt auf den Fernseher oder die Leinwand, vor dem anderen sitzen die beiden Slopkünstler.')}</p>
           <ul class="needs">
-            <li>Ein Rechner mit zweitem Bildschirm</li>
-            <li>Ab zwei Leuten, besser mehr</li>
-            <li>Kein Raumcode, keine Handys</li>
+            <li>${t('Ein Rechner mit zweitem Bildschirm')}</li>
+            <li>${t('Ab zwei Leuten, besser mehr')}</li>
+            <li>${t('Kein Raumcode, keine Handys')}</li>
           </ul>
-          <button class="main" data-do="local">Lokal spielen</button>
+          <button class="main" data-do="local">${t('Lokal spielen')}</button>
         </section>
         <form class="plaque" data-form="create">
           ${MODE_ART.online}
-          <h2>Online</h2>
-          <p>Ab zwei Leuten, alle am eigenen Gerät, egal ob Handy oder Rechner. Ihr trefft euch in einem Raum mit Code.</p>
+          <h2>${t('Online')}</h2>
+          <p>${t('Ab zwei Leuten, alle am eigenen Gerät, egal ob Handy oder Rechner. Ihr trefft euch in einem Raum mit Code.')}</p>
           ${nameField}
-          <button class="main">Neuen Raum öffnen</button>
-          <div class="or">oder einem Raum beitreten</div>
-          <div class="row"><input id="code" maxlength="4" placeholder="Code" aria-label="Raumcode" autocomplete="off" autocapitalize="characters">
-          <button type="button" data-do="join">Beitreten</button></div>
+          <button class="main">${t('Neuen Raum öffnen')}</button>
+          <div class="or">${t('oder einem Raum beitreten')}</div>
+          <div class="row"><input id="code" maxlength="4" placeholder="${t('Code')}" aria-label="${t('Raumcode')}" autocomplete="off" autocapitalize="characters">
+          <button type="button" data-do="join">${t('Beitreten')}</button></div>
         </form>
       </div>`}
-      <details class="plaque rules"><summary>Spielregeln</summary>
-        <p>Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.</p>
-        <h3>Die Teams</h3>
-        <p>Jedes Team hat einen Slopkünstler, alle anderen raten. Nur die Slopkünstler sehen, welche Karte wem gehört:
-          9 dem Team, das anfängt, 8 dem anderen, 7 sind neutral und eine ist schwarz.</p>
-        <h3>Ein Zug</h3>
+      <details class="plaque rules"><summary>${t('Spielregeln')}</summary>
+        <p>${t('Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.')}</p>
+        <h3>${t('Die Teams')}</h3>
+        <p>${t('Jedes Team hat einen Slopkünstler, alle anderen raten. Nur die Slopkünstler sehen, welche Karte wem gehört: 9 dem Team, das anfängt, 8 dem anderen, 7 sind neutral und eine ist schwarz.')}</p>
+        <h3>${t('Ein Zug')}</h3>
         <ol>
-          <li>Der Slopkünstler schreibt einen Prompt, der zu möglichst vielen eigenen Wörtern passt, und wählt deren Anzahl.</li>
-          <li>Die Bild-KI malt. Gibt es mehrere Bilder, sucht der Slopkünstler eins aus.</li>
-          <li>Das Team sieht nur das Bild und die Anzahl, nicht den Prompt, und deckt nacheinander Karten auf.
-            Eine muss es sein, höchstens eine mehr als die Anzahl.</li>
-          <li>Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.</li>
+          <li>${t('Der Slopkünstler schreibt einen Prompt, der zu möglichst vielen eigenen Wörtern passt, und wählt deren Anzahl.')}</li>
+          <li>${t('Die Bild-KI malt. Gibt es mehrere Bilder, sucht der Slopkünstler eins aus.')}</li>
+          <li>${t('Das Team sieht nur das Bild und die Anzahl, nicht den Prompt, und deckt nacheinander Karten auf. Eine muss es sein, höchstens eine mehr als die Anzahl.')}</li>
+          <li>${t('Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.')}</li>
         </ol>
-        <h3>Das Ende</h3>
-        <p>Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort.
-          Danach werden alle Prompts verraten.</p>
-        <h3>Zu zweit</h3>
-        <p>Einer promptet, einer rät, und ihr spielt zusammen gegen die Kritikerin. Ihr habt 9 rote Wörter, sie hat 8 blaue.
-          Nach jedem eurer Züge deckt sie eigene Karten auf: gnädig eine, streng abwechselnd eine und zwei, gnadenlos immer zwei.
-          Sind alle ihre Karten offen, bevor ihr fertig seid, ist die Ausstellung geplatzt. Erwischt ihr selbst eine blaue, helft ihr ihr.
-          Jedes neue Prompten schenkt ihr sofort eine Karte. Gewinnt ihr, zählt, wie viele ihrer Karten noch verdeckt sind.
-          Danach tauscht ihr die Rollen.</p>
-        <h3>Einstellungen</h3>
-        <p>In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten
-          darf und ob Wörter vom Tisch im Prompt stehen dürfen.</p>
+        <h3>${t('Das Ende')}</h3>
+        <p>${t('Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort. Danach werden alle Prompts verraten.')}</p>
+        <h3>${t('Zu zweit')}</h3>
+        <p>${t('Einer promptet, einer rät, und ihr spielt zusammen gegen die Kritikerin. Ihr habt 9 rote Wörter, sie hat 8 blaue. Nach jedem eurer Züge deckt sie eigene Karten auf: gnädig eine, streng abwechselnd eine und zwei, gnadenlos immer zwei. Sind alle ihre Karten offen, bevor ihr fertig seid, ist die Ausstellung geplatzt. Erwischt ihr selbst eine blaue, helft ihr ihr. Jedes neue Prompten schenkt ihr sofort eine Karte. Gewinnt ihr, zählt, wie viele ihrer Karten noch verdeckt sind. Danach tauscht ihr die Rollen.')}</p>
+        <h3>${t('Einstellungen')}</h3>
+        <p>${t('In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten darf und ob Wörter vom Tisch im Prompt stehen dürfen.')}</p>
       </details>
-      <footer><p>Ideen, Anregungen oder einen Fehler gefunden? Gern als <a href="https://github.com/soerface/slopissage/issues">Issue auf GitHub</a>.</p>
-        Von <a href="https://soerface.de">soerface</a> · <a href="https://github.com/soerface/slopissage">Quellcode auf GitHub</a> · Powered by Stability AI</footer>
+      <footer><p>${t('Ideen, Anregungen oder einen Fehler gefunden? Gern als {link}.', { link: `<a href="https://github.com/soerface/slopissage/issues">${t('Issue auf GitHub')}</a>` })}</p>
+        ${t('Von {name}', { name: '<a href="https://soerface.de">soerface</a>' })} · <a href="https://github.com/soerface/slopissage">${t('Quellcode auf GitHub')}</a> · Powered by Stability AI</footer>
     </div>`;
 }
 
 function person(p) {
-  return `<li class="${p.online ? '' : 'away'}">${esc(p.name)}${p.id === state.you.id ? ' <small>(du)</small>' : ''}${p.online ? '' : ' <small>(weg)</small>'}</li>`;
+  return `<li class="${p.online ? '' : 'away'}">${esc(p.name)}${p.id === state.you.id ? ` <small>${t('(du)')}</small>` : ''}${p.online ? '' : ` <small>${t('(weg)')}</small>`}</li>`;
 }
 
 function teamPanel(team) {
@@ -538,19 +537,19 @@ function teamPanel(team) {
   const here = you.team === team;
   return `
     <section class="team ${team}">
-      <h2>${state.duo ? 'Ihr zwei' : `Team ${TEAM[team]}`}</h2>
-      <h3>Slopkünstler</h3>
-      <ul>${master ? person(master) : '<li class="empty">noch frei</li>'}</ul>
-      ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">Ich prompte</button>` : ''}
-      <h3>Rät mit</h3>
-      <ul>${guessers.map(person).join('') || '<li class="empty">noch niemand</li>'}</ul>
-      ${here && !you.master ? '' : `<button data-do="sit" data-team="${team}">Ich rate</button>`}
+      <h2>${state.duo ? t('Ihr zwei') : t('Team {team}', { team: t(TEAM[team]) })}</h2>
+      <h3>${t('Slopkünstler')}</h3>
+      <ul>${master ? person(master) : `<li class="empty">${t('noch frei')}</li>`}</ul>
+      ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">${t('Ich prompte')}</button>` : ''}
+      <h3>${t('Rät mit')}</h3>
+      <ul>${guessers.map(person).join('') || `<li class="empty">${t('noch niemand')}</li>`}</ul>
+      ${here && !you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Ich rate')}</button>`}
     </section>`;
 }
 
 function choice(key, label, options) {
-  return `<fieldset><legend>${label}</legend><div class="choice">${options
-    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${state.settings[key] === value}">${text}</button>`)
+  return `<fieldset><legend>${t(label)}</legend><div class="choice">${options
+    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${state.settings[key] === value}">${t(text)}</button>`)
     .join('')}</div></fieldset>`;
 }
 
@@ -561,7 +560,7 @@ const SETTINGS = {
   pictures: ['Bilder pro Prompt', [[1, '1'], [2, '2'], [4, '4']]],
   rerolls: ['Neu prompten, wenn nichts taugt', [[0, 'Nie'], [1, '1-mal'], [3, '3-mal']]],
   openWords: ['Offene Wörter im Prompt', [[true, 'Erlaubt'], [false, 'Verboten']]],
-  lang: ['Wörter', [['de', 'Deutsch'], ['en', 'Englisch']]],
+  lang: ['Wörter|Einstellung', [['de', 'Deutsch'], ['en', 'Englisch']]],
 };
 
 /** Those that matter in the chosen mode. */
@@ -571,7 +570,7 @@ const settings = () => Object.entries(SETTINGS).filter(([key]) => key !== 'criti
 function settingsBar() {
   return `<dl>${settings().map(([key, [label, options]]) => {
     const text = options.find(([value]) => value === state.settings[key])[1];
-    return `<div><dt>${label}</dt><dd>${text}</dd></div>`;
+    return `<div><dt>${t(label)}</dt><dd>${t(text)}</dd></div>`;
   }).join('')}</dl>`;
 }
 
@@ -579,22 +578,21 @@ function lobby() {
   const watching = state.players.filter((p) => !p.team);
   return `
     <div class="lobby">
-      <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>Die Kritikerin</h2>
-        <div class="art still">${CRITIC_ART}</div><p>${record() || 'Sie wartet schon darauf, eure Ausstellung zu verreißen.'}</p></section>` : teamPanel('blue')}</div>
-      ${watching.length ? `<div class="watching"><h3>Noch ohne Team</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
+      <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>${t('Die Kritikerin')}</h2>
+        <div class="art still">${criticArt()}</div><p>${record() || t('Sie wartet schon darauf, eure Ausstellung zu verreißen.')}</p></section>` : teamPanel('blue')}</div>
+      ${watching.length ? `<div class="watching"><h3>${t('Noch ohne Team')}</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
-        ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')}
-      </div>
+        ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')} </div>
       <div class="go">
-        <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>Spiel starten</button>
-        <p>${state.missing ?? 'Alle da, es kann losgehen.'}</p>
-        <button data-do="invite">Andere einladen</button>
+        <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>${t('Spiel starten')}</button>
+        <p>${t(state.missing ?? t('Alle da, es kann losgehen.'))}</p>
+        <button data-do="invite">${t('Andere einladen')}</button>
       </div>
     </div>`;
 }
 
 function picture(clue) {
-  return `<div class="frame"><button class="art" data-do="zoom" aria-label="Bild vergrößern"><img src="/img/${clue.image}" alt="Der gemalte Hinweis"></button></div>`;
+  return `<div class="frame"><button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}"><img src="/img/${clue.image}" alt="${t('Der gemalte Hinweis')}"></button></div>`;
 }
 
 function promptForm(clue) {
@@ -602,16 +600,16 @@ function promptForm(clue) {
   const words = game.cards.filter((c) => c.kind === you.team && !c.revealed);
   return `
     <form class="plaque prompt ${you.team}" data-form="prompt">
-      <h2>${you.shared && !state.duo ? `Team ${TEAM[you.team]} promptet` : `Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}`}</h2>
+      <h2>${you.shared && !state.duo ? t('Team {team} promptet', { team: t(TEAM[you.team]) }) : t(you.team === 'red' ? t('Deine Wörter sind rot') : t('Deine Wörter sind blau'))}</h2>
       <p class="own">${words.map((c) => `<span class="chip ${you.team}">${esc(c.word)}</span>`).join(' ')}</p>
-      ${state.duo ? `<p class="hint">${game.critic.words?.length ? `Die Kritikerin hat zuletzt aufgedeckt: ${game.critic.words.map(esc).join(', ')}. ` : ''}Nach diesem Zug deckt sie ${plural(game.critic.next, 'Karte', 'Karten')} auf, ${game.left.blue} hat sie noch.</p>` : ''}
-      <label for="prompt">Was soll die KI malen?</label>
+      ${state.duo ? `<p class="hint">${game.critic.words?.length ? `${t('Die Kritikerin hat zuletzt aufgedeckt: {words}.', { words: game.critic.words.map(esc).join(', ') })} ` : ''}${t('Nach diesem Zug deckt sie {cards} auf, {left} hat sie noch.', { cards: plural(game.critic.next, t('Karte'), t('Karten')), left: game.left.blue })}</p>` : ''}
+      <label for="prompt">${t('Was soll die KI malen?')}</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
-      <p class="hint">Englisch versteht sie besser.${state.settings.openWords ? '' : ' Offene Wörter vom Tisch sind verboten.'}</p>
-      <span id="numlabel">Wie viele Wörter meinst du?</span>
+      <p class="hint">${t('Englisch versteht sie besser.')} ${state.settings.openWords ? '' : t('Offene Wörter vom Tisch sind verboten.')}</p>
+      <span id="numlabel">${t('Wie viele Wörter meinst du?')}</span>
       <div class="numbers" role="group" aria-labelledby="numlabel">${NUMBERS
         .map((n) => `<button type="button" data-do="number" data-n="${n}">${n}</button>`).join('')}</div>
-      <button class="main">Malen lassen</button>
+      <button class="main">${t('Malen lassen')}</button>
     </form>`;
 }
 
@@ -622,62 +620,62 @@ function stage() {
   const { clue } = game;
   const myTurn = you.team === game.turn;
   const master = players.find((p) => p.team === game.turn && p.master);
-  const masterName = state.local ? (state.duo ? 'Der Slopkünstler' : `Slopkünstler ${TEAM[game.turn]}`) : esc(master?.name ?? 'Der Slopkünstler');
+  const masterName = state.local ? (state.duo ? t('Der Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[game.turn]) })) : esc(master?.name ?? t('Der Slopkünstler'));
   const takeOver = !state.local && !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
-    ? `<div class="plaque"><p>${masterName} ist gerade weg.</p><button data-do="sit" data-team="${game.turn}" data-master="1">Als Slopkünstler übernehmen</button></div>` : '';
+    ? `<div class="plaque"><p>${t('{name} ist gerade weg.', { name: masterName })}</p><button data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
 
   if (phase === 'over') {
     const [title, why] = outcome();
     const swap = state.duo && !state.local && players.filter((p) => p.team === 'red').length === 2;
-    const critic = state.duo && game.winner === 'blue' ? `<div class="frame"><div class="art still">${CRITIC_ART}</div></div>` : '';
+    const critic = state.duo && game.winner === 'blue' ? `<div class="frame"><div class="art still">${criticArt()}</div></div>` : '';
     return `${critic || (clue?.image ? picture(clue) : '')}
       <div class="plaque result ${game.winner}"><h2>${title}</h2><p>${why}</p>
       ${state.duo ? `<p class="hint">${record()}</p>` : ''}
-      ${state.duo && state.local ? '<p>Tauscht jetzt die Plätze.</p>' : ''}
-      ${you.team ? `<button class="main" data-do="lobby">${swap ? 'Neue Runde, Rollen getauscht' : 'Neue Runde'}</button>` : ''}</div>`;
+      ${state.duo && state.local ? `<p>${t('Tauscht jetzt die Plätze.')}</p>` : ''}
+      ${you.team ? `<button class="main" data-do="lobby">${swap ? t('Neue Runde, Rollen getauscht') : t('Neue Runde')}</button>` : ''}</div>`;
   }
   if (phase === 'critic') {
-    return `<div class="frame"><div class="art still">${CRITIC_ART}</div></div>
-      <div class="plaque"><h2>Die Kritikerin ist dran</h2><p class="quip">„${esc(game.critic.quip)}“</p><p>${criticText()}</p></div>`;
+    return `<div class="frame"><div class="art still">${criticArt()}</div></div>
+      <div class="plaque"><h2>${t('Die Kritikerin ist dran')}</h2><p class="quip">${t('„{quip}“', { quip: esc(t(game.critic.quip)) })}</p><p>${criticText()}</p></div>`;
   }
   if (phase === 'clue') {
     if (myTurn && you.master) return promptForm(clue);
-    return empty(turnTitle(), `${masterName} denkt sich einen Prompt aus.`) + takeOver;
+    return empty(turnTitle(), t('{name} denkt sich einen Prompt aus.', { name: masterName })) + takeOver;
   }
   if (phase === 'painting' && clue && game.painting.count > 1) {
     const { done, count } = game.painting;
     const cells = Array.from({ length: count }, (_, i) => clue.images[i]
-      ? `<button class="art" data-do="zoom" aria-label="Bild ${i + 1} vergrößern"><img src="/img/${clue.images[i]}" alt="Bild ${i + 1}"></button>`
+      ? `<button class="art" data-do="zoom" aria-label="${t('Bild {n} vergrößern', { n: i + 1 })}"><img src="/img/${clue.images[i]}" alt="${t('Bild {n}', { n: i + 1 })}"></button>`
       : unpainted(i, done));
     return `<div class="frame"><div class="picks">${cells.join('')}</div></div>
-      <div class="plaque"><h2>Die KI malt</h2><p>${done} von ${count} Bildern fertig. Gleich kannst du eins aussuchen.</p></div>`;
+      <div class="plaque"><h2>${t('Die KI malt')}</h2><p>${t('{done} von {count} Bildern fertig. Gleich kannst du eins aussuchen.', { done, count })}</p></div>`;
   }
   if (phase === 'painting') {
-    return `<div class="frame"><div class="blank painting"><i></i><strong>Die KI malt</strong><span>${game.painting?.count > 1 ? `Bild ${game.painting.done + 1} von ${game.painting.count}` : 'Erwartet nicht zu viel.'}</span></div></div>`;
+    return `<div class="frame"><div class="blank painting"><i></i><strong>${t('Die KI malt')}</strong><span>${t('Erwartet nicht zu viel.')}</span></div></div>`;
   }
   if (phase === 'review') {
-    if (!(myTurn && you.master)) return empty('Bild ist fertig', `${masterName} überlegt noch, ob man das zeigen kann.`) + takeOver;
+    if (!(myTurn && you.master)) return empty(t('Bild ist fertig'), t('{name} überlegt noch, ob man das zeigen kann.', { name: masterName })) + takeOver;
     const several = clue.images.length > 1;
     const pictures = several
-      ? `<div class="frame"><div class="picks" role="group" aria-label="Bilder zur Auswahl">${clue.images
-          .map((id, i) => `<button class="art" data-do="choose" data-pick="${i}"><img src="/img/${id}" alt="Bild ${i + 1}"></button>`).join('')}</div></div>`
+      ? `<div class="frame"><div class="picks" role="group" aria-label="${t('Bilder zur Auswahl')}">${clue.images
+          .map((id, i) => `<button class="art" data-do="choose" data-pick="${i}"><img src="/img/${id}" alt="${t('Bild {n}', { n: i + 1 })}"></button>`).join('')}</div></div>`
       : picture({ image: clue.images[0] });
     return `${pictures}
-      <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'}</p>
-        ${several ? `<p>${state.duo ? 'Welches Bild willst du zeigen?' : 'Welches Bild soll dein Team sehen?'}</p>` : ''}
-        <button class="main" data-do="show">${several ? 'Dieses zeigen' : 'So zeigen'}</button>
-        ${clue.rerollsLeft ? `<button data-do="reroll">Neu prompten (noch ${clue.rerollsLeft}-mal)</button>${state.duo ? '<p class="hint">Dafür deckt die Kritikerin sofort eine Karte auf.</p>' : ''}` : ''}</div>`;
+      <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')}</p>
+        ${several ? `<p>${state.duo ? t('Welches Bild willst du zeigen?') : t('Welches Bild soll dein Team sehen?')}</p>` : ''}
+        <button class="main" data-do="show">${several ? t('Dieses zeigen') : t('So zeigen')}</button>
+        ${clue.rerollsLeft ? `<button data-do="reroll">${t('Neu prompten (noch {n}-mal)', { n: clue.rerollsLeft })}</button>${state.duo ? `<p class="hint">${t('Dafür deckt die Kritikerin sofort eine Karte auf.')}</p>` : ''}` : ''}</div>`;
   }
   const guessing = myTurn && (you.shared || !you.master);
-  const left = `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
-  const task = you.shared ? (state.duo ? 'Klick hier an, was gerufen wird, und deck es auf.' : 'Klickt hier an, was euer Team ruft, und deckt es auf.') : guessing ? 'Tippt Karten an und deckt sie dann auf.' : `${guessTitle()}.`;
+  const left = t('noch {guesses}', { guesses: plural(clue.guessesLeft, t('Versuch'), t('Versuche')) });
+  const task = you.shared ? (state.duo ? t('Klick hier an, was gerufen wird, und deck es auf.') : t('Klickt hier an, was euer Team ruft, und deckt es auf.')) : guessing ? t('Tippt Karten an und deckt sie dann auf.') : `${guessTitle()}.`;
   return `${picture(clue)}
     <div class="plaque">
       ${you.shared ? `<h2 class="turn ${game.turn}">${guessTitle()}</h2>` : ''}
-      <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
+      <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')} <small>${left}</small></p>
       <p>${task}</p>
-      ${clue.prompt ? `<p class="hint">Prompt: ${esc(clue.prompt)}</p>` : ''}
-      ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>Zug beenden</button>` : ''}
+      ${clue.prompt ? `<p class="hint">${t('Prompt: {prompt}', { prompt: esc(clue.prompt) })}</p>` : ''}
+      ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>${t('Zug beenden')}</button>` : ''}
     </div>`;
 }
 
@@ -690,11 +688,11 @@ function board(before) {
     const size = card.word.length > 10 ? 'long' : card.word.length > 7 ? 'medium' : '';
     const marks = card.marks.length ? `<span class="marks">${card.marks.map(esc).join(', ')}</span>` : '';
     const label = `<span class="word ${size}">${esc(card.word)}</span>`;
-    const kind = { red: 'rot', blue: 'blau', neutral: 'neutral', black: 'schwarze Karte' }[card.kind];
-    const face = `${label}${marks}${kind ? `<span class="sr">, ${kind}${card.revealed ? ', aufgedeckt' : ''}</span>` : ''}`;
+    const kind = { red: t('rot'), blue: t('blau'), neutral: t('neutral'), black: t('schwarze Karte') }[card.kind];
+    const face = `${label}${marks}${kind ? `<span class="sr">, ${kind}${card.revealed ? `, ${t('aufgedeckt')}` : ''}</span>` : ''}`;
     return `<div class="${classes.join(' ').replace(/ +/g, ' ').trim()}">${guessing && !card.revealed
       ? `<button class="face" data-do="mark" data-card="${i}" aria-pressed="${card.marked}">${face}</button>
-         ${card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">Aufdecken</button>` : ''}`
+         ${card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">${t('Aufdecken')}</button>` : ''}`
       : `<div class="face">${face}</div>`}</div>`;
   });
   const own = you.master && phase !== 'over' ? `own-${you.team}` : '';
@@ -703,20 +701,20 @@ function board(before) {
 
 function below() {
   const { game, phase, players, you } = state;
-  const people = state.local ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? 'Ihr' : `Team ${TEAM[team]}`}</h3><ul>${players
+  const people = state.local ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? t('Ihr') : t('Team {team}', { team: t(TEAM[team]) })}</h3><ul>${players
     .filter((p) => p.team === team).sort((a, b) => b.master - a.master)
-    .map((p) => person(p).replace('</li>', p.master ? ' <small>promptet</small></li>' : '</li>')).join('')}</ul>
-    ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">Hier mitraten</button>`}</div>`).join('');
+    .map((p) => person(p).replace('</li>', p.master ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
+    ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
   const gallery = past.map((c) => `
     <figure class="${c.team}">
-      <button class="art" data-do="zoom" aria-label="Bild vergrößern"><img src="/img/${c.image}" alt="Früherer Hinweis"></button>
+      <button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}"><img src="/img/${c.image}" alt="${t('Früherer Hinweis')}"></button>
       <figcaption><b>${clueTitle(c)}</b>
         ${c.guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('')}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</figcaption>
     </figure>`).reverse().join('');
-  return `${gallery ? `<h2>Bisherige Werke</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
-    ? '<div class="plaque"><p>Das Ratefenster ist zu.</p><button class="main" data-do="guessers">Ratefenster öffnen</button></div>' : ''}`;
+  return `${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
+    ? `<div class="plaque"><p>${t('Das Ratefenster ist zu.')}</p><button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button></div>` : ''}`;
 }
 
 // --- input ---
@@ -759,12 +757,12 @@ function showInvite() {
   qr.make();
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   $('#invite').innerHTML = `<div class="plaque">
-    <h2>Raum ${session.code}</h2>
-    ${qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: 'QR-Code zum Mitspielen' })}
+    <h2>${t('Raum {code}', { code: session.code })}</h2>
+    ${qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: t('QR-Code zum Mitspielen') })}
     <p class="link">${esc(inviteLink())}</p>
-    ${local ? '<p class="hint">Diese Adresse geht nur auf diesem Gerät. Öffne das Spiel über die IP-Adresse, um andere einzuladen.</p>' : ''}
-    <button class="main" data-do="copy">Link kopieren</button>
-    <button data-do="close">Schließen</button></div>`;
+    ${local ? `<p class="hint">${t('Diese Adresse geht nur auf diesem Gerät. Öffne das Spiel über die IP-Adresse, um andere einzuladen.')}</p>` : ''}
+    <button class="main" data-do="copy">${t('Link kopieren')}</button>
+    <button data-do="close">${t('Schließen')}</button></div>`;
   $('#invite').showModal();
 }
 
@@ -807,6 +805,13 @@ const DO = {
     wantsOnline = true;
     act('quit');
   },
+  language: ({ code }) => {
+    const name = $('#name').value; // may not be saved yet
+    chooseLanguage(code);
+    applyLanguage();
+    render(state);
+    $('#name').value = name;
+  },
   sound: () => {
     toggleSound();
     render(state);
@@ -821,7 +826,7 @@ const DO = {
   fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
   copy: async () => {
     const button = $('#invite [data-do=copy]');
-    button.textContent = (await copy(inviteLink())) ? 'Kopiert' : 'Kopieren ging nicht';
+    button.textContent = (await copy(inviteLink())) ? t('Kopiert') : t('Kopieren ging nicht');
   },
 };
 
@@ -836,7 +841,7 @@ document.addEventListener('click', (event) => {
 document.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target.dataset.form;
-  if (form === 'prompt' && number === null) toast('Wähle noch die Anzahl der Wörter.');
+  if (form === 'prompt' && number === null) toast(t('Wähle noch die Anzahl der Wörter.'));
   else if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number });
   else enter(form === 'create' && !$('#code')?.value);
 });
@@ -862,9 +867,19 @@ function open() {
   }
 }
 
+// The other window on this computer changes along.
+addEventListener('storage', (event) => {
+  if (event.key !== 'language') return;
+  loadLanguage();
+  applyLanguage();
+  render(state);
+});
+
 addEventListener('hashchange', () => {
   stream?.close();
   stream = state = session = null;
   open();
 });
+loadLanguage();
+applyLanguage();
 open();

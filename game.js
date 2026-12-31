@@ -1,15 +1,23 @@
 // The rules, without any networking. Everything a player may know goes through `Room.view`.
 import { randomBytes, randomInt } from 'node:crypto';
+import { inGerman } from './public/i18n.js';
 import { WORDS } from './words.js';
 
-export class GameError extends Error {}
+/** For the players. They see `text` in their own language, see public/i18n.js. */
+export class GameError extends Error {
+  constructor(text, params) {
+    super(inGerman(text, params));
+    this.text = text;
+    this.params = params;
+  }
+}
 
 export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true };
 const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true] };
 
 /** How many cards the critic uncovers after turn number `round`, from 0 on. */
 const CRITIC = { mild: () => 1, strict: (round) => 1 + (round % 2), brutal: () => 2 };
-const QUIPS = [
+export const QUIPS = [
   'Das hat mein Neffe schon besser gemalt. Er ist drei.',
   'Ich habe Kaffeeflecken mit mehr Ausdruck gesehen.',
   'Mutig. Falsch, aber mutig.',
@@ -136,7 +144,7 @@ export class Room {
     if (running && player.sawKey) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
-      if (current.online) throw new GameError(`${current.name} ist hier schon Slopkünstler.`);
+      if (current.online) throw new GameError('{name} ist hier schon Slopkünstler.', { name: current.name });
       if (running) current.team = null; // back later, they can only watch
       current.master = false;
     }
@@ -205,12 +213,14 @@ export class Room {
 
   missing() {
     if (this.local) return null;
-    const teams = this.settings.mode === 'duo' ? [['red', 'Ihr']] : [['red', 'Team Rot'], ['blue', 'Team Blau']];
-    for (const [team, label] of teams) {
-      const needs = label === 'Ihr' ? 'Ihr braucht' : `${label} braucht`;
-      if (!this.master(team)) return `${needs} noch einen Slopkünstler.`;
+    // Whole sentences, as they are the keys for the translation.
+    const red = ['red', 'Team Rot braucht noch einen Slopkünstler.', 'Team Rot braucht noch jemanden zum Raten.'];
+    const blue = ['blue', 'Team Blau braucht noch einen Slopkünstler.', 'Team Blau braucht noch jemanden zum Raten.'];
+    const pair = ['red', 'Ihr braucht noch einen Slopkünstler.', 'Ihr braucht noch jemanden zum Raten.'];
+    for (const [team, noArtist, noGuesser] of this.settings.mode === 'duo' ? [pair] : [red, blue]) {
+      if (!this.master(team)) return noArtist;
       if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
-        return `${needs} noch jemanden zum Raten.`;
+        return noGuesser;
       }
     }
     return null;
@@ -244,7 +254,7 @@ export class Room {
     this.need(player, 'clue', true);
     const text = String(prompt ?? '').replace(/\s+/g, ' ').trim();
     if (!text) throw new GameError('Schreib erst einen Prompt.');
-    if (text.length > MAX_PROMPT) throw new GameError(`Höchstens ${MAX_PROMPT} Zeichen.`);
+    if (text.length > MAX_PROMPT) throw new GameError('Höchstens {max} Zeichen.', { max: MAX_PROMPT });
     if (number === null || number === undefined) throw new GameError('Wähle noch die Anzahl der Wörter.');
     if (!(Number.isInteger(number) && number >= 1 && number <= 9)) {
       throw new GameError('Die Anzahl muss zwischen 1 und 9 liegen.');
@@ -252,7 +262,7 @@ export class Room {
     const open = this.settings.openWords ? [] : this.game.cards.filter((c) => !c.revealed);
     for (const card of open) {
       if (findForbidden(text, [card.word, ...card.forbidden])) {
-        throw new GameError(`„${card.word}“ liegt noch aus und darf nicht im Prompt stehen.`);
+        throw new GameError('„{word}“ liegt noch aus und darf nicht im Prompt stehen.', { word: card.word });
       }
     }
     const g = this.game;
