@@ -265,11 +265,16 @@ dialog::backdrop { background: #000c; }
 /* the guessers' window on a big screen, read from the sofa */
 .plaque ol { padding-left: 1.3rem; display: grid; gap: .35rem; }
 .ready { min-height: 44px; display: grid; place-content: center; font-weight: 650; color: var(--wall); }
+.chosen dl { display: grid; gap: .4rem; }
+.chosen dl div { display: flex; justify-content: space-between; gap: 1rem; }
+.chosen dd { margin: 0; font-weight: 650; }
 .turn { font-size: 1.7rem; }
 .turn.red { color: var(--red); }
 .turn.blue { color: var(--blue); }
 @media (min-width: 1000px) {
-  [data-side=raten][data-screen=play] main { max-width: 2200px; grid-template-columns: min(34vw, 56vh) minmax(0, 1fr); }
+  [data-side=raten][data-screen=play] main { max-width: 2200px; grid-template-columns: min(34vw, 52vh) minmax(0, 1fr); }
+  [data-side=raten] #options { order: -1; }
+  [data-side=raten] #options dl { font-size: clamp(.9rem, 1.05vw, 1.4rem); }
   [data-side=raten] #stage { font-size: clamp(1rem, 1.25vw, 1.7rem); }
   [data-side=raten] .turn { font-size: 1.9em; }
   [data-side=raten] .count { font-size: 1.5em; }

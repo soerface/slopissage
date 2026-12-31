@@ -135,7 +135,8 @@ const otherWindow = () => state.players.find((p) => p.shared && p.id !== state.y
 function localLobby() {
   if (side === 'raten') {
     return `<div class="home">${empty('Gleich geht es los', 'Zieh dieses Fenster auf den großen Bildschirm.')}
-      <button data-do="fullscreen">Vollbild</button></div>`;
+      <button data-do="fullscreen">Vollbild</button>
+      <section class="plaque chosen"><h2>Einstellungen</h2>${settingsBar()}</section></div>`;
   }
   const ready = otherWindow().online;
   return `<div class="lobby">
