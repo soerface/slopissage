@@ -107,6 +107,11 @@ function connect(code, token) {
     if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
     const screen = side === 'raten';
     leave();
+    if (wantsOnline) {
+      wantsOnline = false;
+      $('#name').scrollIntoView({ block: 'center' });
+      $('#name').focus();
+    }
     if (screen) window.close(); // works, as the other window has opened it
   });
   stream.addEventListener('problem', (event) => toast(JSON.parse(event.data)));
@@ -173,6 +178,47 @@ async function startLocal() {
     toast(error.message);
   }
 }
+
+/** A finger as the pointer, and a small screen. Tablets can be used with a second screen. */
+const onPhone = () => matchMedia('(pointer: coarse) and (hover: none)').matches && Math.min(screen.width, screen.height) < 600;
+
+/** A living room: the artists at the laptop with the colours, everyone else in front of the television. */
+function sceneArt() {
+  const KEY = 'rbnrbrnbkrnb';
+  const cards = (x, y, w, h, gap, keyed) => [...KEY].map((kind, i) =>
+    `<rect class="${keyed ? kind : 'paper'}" x="${x + (i % 4) * (w + gap)}" y="${y + Math.floor(i / 4) * (h + gap)}" width="${w}" height="${h}" rx="1.5"/>`).join('');
+  const body = '<path d="M-17 34c0-15 7-22 17-22s17 7 17 22z"/>';
+  const artist = (x, team) => `<g class="${team}" transform="translate(${x} 120)">${body}<circle class="skin" r="10.5"/><path class="hair" d="M-10.5-1a10.5 10.5 0 0 1 21 0c-5-5-16-5-21 0z"/></g>`;
+  const guesser = (x, y, team) => `<g class="${team}" transform="translate(${x} ${y})">${body}<circle class="hair" r="10.5"/></g>`;
+  return `<svg class="scene" viewBox="0 0 340 236" role="img" aria-label="Alle schauen auf den Fernseher, die beiden Slopkünstler sitzen am Laptop">
+    <rect class="wall" width="340" height="236" rx="4"/><rect class="dark" y="196" width="340" height="40"/>
+    <rect class="gold" x="92" y="14" width="224" height="112" rx="3"/><rect class="dark" x="98" y="20" width="212" height="100"/>
+    <rect class="paper frame-line" x="106" y="29" width="74" height="74"/><path class="squiggle" d="M126 76c4-20 20-24 26-10 3 9-9 13-12 6M122 78h34c6 0 8-6 7-12"/>
+    ${cards(190, 30, 25, 20, 3.5, false)}
+    ${artist(34, 'r')}${artist(74, 'b')}
+    <rect class="k" x="14" y="152" width="82" height="50" rx="3"/><rect class="paper" x="19" y="157" width="72" height="40"/>${cards(23, 160, 14.5, 9.5, 2.5, true)}
+    <rect class="wood" x="3" y="201" width="104" height="6" rx="3"/>
+    ${guesser(168, 162, 'r')}${guesser(210, 158, 'b')}${guesser(252, 162, 'r')}${guesser(292, 159, 'b')}
+    <rect class="wood" x="140" y="188" width="180" height="36" rx="9"/><rect class="arm" x="130" y="180" width="18" height="44" rx="8"/><rect class="arm" x="312" y="180" width="18" height="44" rx="8"/></svg>`;
+}
+
+function explainPhone() {
+  $('#phone').innerHTML = `<div class="plaque">
+    <h2>Dafür braucht ihr einen Rechner</h2>
+    ${sceneArt()}
+    <dl>
+      <dt class="tv">Fernseher</dt><dd>Alle sehen das Bild und raten.</dd>
+      <dt>Laptop</dt><dd>${state.duo ? 'Der Slopkünstler sieht die Farben und schreibt die Prompts.' : 'Die Slopkünstler sehen die Farben und schreiben die Prompts.'}</dd>
+    </dl>
+    <p>Du bist anscheinend am Handy. Dort könnt ihr <b>online</b> spielen, auch wenn ihr zusammensitzt: Jeder nimmt das eigene Handy.</p>
+    <button class="main" data-do="online">Online spielen</button>
+    <button data-do="close">Schließen</button>
+    <button class="quiet" data-do="anyway">Ratefenster trotzdem öffnen</button></div>`;
+  $('#phone').showModal();
+  $('#phone').scrollTop = 0;
+}
+
+let wantsOnline = false;
 
 const openGuessers = () => {
   const url = `${location.pathname}#${localHash(session.code, 'raten')}`;
@@ -744,7 +790,16 @@ const DO = {
   back: ({ code }) => (location.hash = code),
   invite: showInvite,
   local: startLocal,
-  guessers: openGuessers,
+  guessers: () => (onPhone() ? explainPhone() : openGuessers()),
+  anyway: (_, button) => {
+    button.closest('dialog').close();
+    openGuessers();
+  },
+  online: (_, button) => {
+    button.closest('dialog').close();
+    wantsOnline = true;
+    act('quit');
+  },
   sound: () => {
     toggleSound();
     render(state);
