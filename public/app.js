@@ -57,6 +57,7 @@ function connect(code, token) {
     document.body.classList.remove('offline');
     const before = state;
     state = JSON.parse(event.data);
+    if (before?.phase !== state.phase) restartSlides();
     render(before);
     followTurn();
   });
@@ -133,18 +134,14 @@ const openGuessers = () => {
 const otherWindow = () => state.players.find((p) => p.shared && p.id !== state.you.id);
 
 function localLobby() {
-  if (side === 'raten') {
-    return `<div class="home">${empty('Gleich geht es los', 'Zieh dieses Fenster auf den großen Bildschirm.')}
-      <button data-do="fullscreen">Vollbild</button>
-      <section class="plaque chosen"><h2>Einstellungen</h2>${settingsBar()}</section></div>`;
-  }
   const ready = otherWindow().online;
   return `<div class="lobby">
     <div class="plaque">
       <h2>An einem Rechner spielen</h2>
       <ol>
-        <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Davor sitzen alle, die raten.</li>
-        <li>Vor diesem Fenster hier sitzen beide Slopkünstler. Es zeigt die Farben der Karten, also gut abschirmen.</li>
+        <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Es zeigt das Spiel nur an.</li>
+        <li>Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.</li>
+        <li>Hier seht ihr die Farben der Karten, also gut abschirmen.</li>
       </ol>
       ${ready ? '<p class="ready">✓ Ratefenster ist offen</p>' : '<button class="main" data-do="guessers">Ratefenster öffnen</button>'}
     </div>
@@ -153,6 +150,107 @@ function localLobby() {
       <p>${ready ? 'Es kann losgehen.' : 'Es fehlt noch das Ratefenster.'}</p></div>
   </div>`;
 }
+
+// The guessers' window: only shows, never scrolls, and fills any screen.
+
+const SLIDE = 7000;
+let slide = 0;
+let slideTimer;
+
+/** Shows the past pictures one after the other, from the newest on. */
+function restartSlides() {
+  slide = 0;
+  clearInterval(slideTimer);
+  slideTimer = setInterval(() => {
+    slide++;
+    if (side === 'raten' && state?.game) render(state);
+  }, SLIDE);
+}
+
+function screenLobby() {
+  return `
+    <section class="welcome">
+      <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
+      <p class="soon">Gleich geht es los</p>
+    </section>
+    <section class="plaque howto">
+      <h2>So wird gespielt</h2>
+      <ol>
+        <li>Zwei Teams suchen ihre Wörter unter 25 Karten.</li>
+        <li>Euer Slopkünstler kennt sie und lässt eine schlechte KI ein Bild dazu malen.</li>
+        <li>Ihr seht nur das Bild und wie viele Wörter gemeint sind. Ruft, welche Karten es sein könnten!</li>
+        <li>Fremde und neutrale Karten beenden den Zug. Die schwarze Karte verliert das Spiel.</li>
+      </ol>
+    </section>
+    <section class="chosen">${settingsBar()}</section>`;
+}
+
+const chips = (guesses) => guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('');
+const wordCount = (n) => plural(n, 'Wort', 'Wörter');
+
+function screenStage() {
+  const { game, phase } = state;
+  const team = TEAM[game.turn];
+  const past = [...game.history].reverse();
+  let art;
+  if (phase === 'guess') {
+    art = `<img src="/img/${game.clue.image}" alt="Der gemalte Hinweis">`;
+  } else if (past.length) {
+    const c = past[slide % past.length];
+    art = `<img src="/img/${c.image}" alt="Früherer Hinweis">
+      <div class="caption"><b class="chip ${c.team}">${TEAM[c.team]}, ${wordCount(c.number)}</b> ${chips(c.guesses)}
+        ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</div>`;
+  } else {
+    art = '<div class="blank painting"><i></i></div>';
+  }
+
+  let label;
+  if (phase === 'guess') {
+    const left = game.clue.guessesLeft;
+    label = `<h2 class="${game.turn}">Team ${team} rät</h2>
+      <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? 'Wort' : 'Wörter'} <small>noch ${plural(left, 'Versuch', 'Versuche')}</small></p>`;
+  } else if (phase === 'over') {
+    label = `<h2 class="${game.winner}">Team ${TEAM[game.winner]} gewinnt</h2>
+      <p>${game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.'}</p>`;
+  } else {
+    const doing = {
+      clue: 'Der Slopkünstler denkt sich einen Prompt aus.',
+      painting: `Die KI malt${game.painting?.count > 1 ? ` Bild ${game.painting.done + 1} von ${game.painting.count}` : ''} …`,
+      review: 'Der Slopkünstler begutachtet das Ergebnis.',
+    }[phase];
+    label = `<h2 class="${game.turn}">Team ${team} ist dran</h2><p>${doing}</p>`;
+  }
+  return `<div class="fit"><div class="frame"><div class="art">${art}</div></div></div><div class="plaque">${label}</div>`;
+}
+
+function screenStrip() {
+  const { game, phase } = state;
+  const past = game.history.slice(0, phase === 'guess' ? -1 : undefined).reverse();
+  if (!past.length) return '';
+  return `<ul>${past.map((c) => `<li class="${c.team}"><img src="/img/${c.image}" alt="">
+    <div><b>${TEAM[c.team]}, ${wordCount(c.number)}</b><p>${chips(c.guesses)}</p></div></li>`).join('')}</ul>`;
+}
+
+/** Lets the strip wander if it is longer than the screen is wide. */
+function moveStrip() {
+  const list = $('#strip ul');
+  if (!list) return;
+  const hidden = Math.max(0, list.scrollWidth - $('#strip').clientWidth);
+  list.style.setProperty('--hidden', `${-hidden}px`);
+  list.style.animationDuration = `${10 + hidden / 25}s`;
+  list.classList.toggle('moving', hidden > 0);
+}
+
+function renderScreen(before) {
+  if (!state.game) return put('#main', screenLobby());
+  put('#main', '<section id="stage"></section><section id="board"></section><section id="strip"></section>');
+  put('#stage', screenStage());
+  put('#board', board(before));
+  put('#strip', screenStrip());
+  moveStrip();
+}
+
+addEventListener('resize', moveStrip);
 
 // --- debug mode: open /#debug to play all roles of a running game in one tab ---
 
@@ -235,6 +333,7 @@ function render(before) {
   if (!['clue', 'painting', 'review'].includes(state?.phase)) number = null;
   if (state?.phase !== 'review') chosen = null;
   put('#top', state ? topBar() : '');
+  if (state && side === 'raten') return renderScreen(before);
   if (screen === 'home') put('#main', home());
   if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
   if (screen === 'play') {
@@ -244,7 +343,7 @@ function render(before) {
     if (draft && $('#prompt')) $('#prompt').value = draft; // a setting changed the form around it
     showNumbers();
     showChosen();
-    put('#options', puppets ? debugSettings() : settingsBar());
+    put('#options', state.local ? '' : puppets ? debugSettings() : settingsBar());
     put('#board', board(before));
     put('#below', below());
   }
@@ -252,7 +351,7 @@ function render(before) {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = you.shared ? (you.master ? 'Slopkünstler' : 'Alle, die raten') : !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
+  const role = you.shared ? 'Slopkünstler' : !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
   return `
     <header>
       ${state.local ? '' : `<button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>`}
@@ -260,7 +359,7 @@ function topBar() {
         <span class="red">${game.left.red}<small> Rot</small></span>
         <span class="blue">${game.left.blue}<small> Blau</small></span>
       </div>` : ''}
-      <div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>
+      ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
       ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>' : '<button class="quiet" data-do="leave">Verlassen</button>'}
     </header>
     <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
@@ -285,7 +384,7 @@ function home() {
              <button type="button" data-do="join">Beitreten</button></div>`}
       </form>
       ${invited ? '' : `<div class="plaque"><button data-do="local">An einem Rechner spielen</button>
-        <p class="hint">Mit zwei Fenstern: eins auf dem großen Bildschirm für alle, die raten, eins für beide Slopkünstler.</p></div>`}
+        <p class="hint">Mit zwei Fenstern: eins zum Zuschauen und Raten auf dem großen Bildschirm, eins zum Bedienen für beide Slopkünstler.</p></div>`}
       <details class="plaque rules"><summary>Spielregeln</summary>
         <p>Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.</p>
         <h3>Die Teams</h3>
@@ -428,14 +527,14 @@ function stage() {
         <button class="main" data-do="show">${several ? 'Dieses zeigen' : 'So zeigen'}</button>
         ${clue.rerollsLeft ? `<button data-do="reroll">Neu prompten (noch ${clue.rerollsLeft}-mal)</button>` : ''}</div>`;
   }
-  const guessing = myTurn && !you.master;
+  const guessing = myTurn && (you.shared || !you.master);
   const left = `noch ${plural(clue.guessesLeft, 'Versuch', 'Versuche')}`;
-  const task = guessing ? 'Tippt Karten an und deckt sie dann auf.' : `Team ${team} rät.`;
+  const task = you.shared ? 'Klickt hier an, was euer Team ruft, und deckt es auf.' : guessing ? 'Tippt Karten an und deckt sie dann auf.' : `Team ${team} rät.`;
   return `${picture(clue)}
     <div class="plaque">
       ${you.shared ? `<h2 class="turn ${game.turn}">Team ${team} rät</h2>` : ''}
       <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
-      ${you.shared && you.master ? '' : `<p>${task}</p>`}
+      <p>${task}</p>
       ${clue.prompt ? `<p class="hint">Prompt: ${esc(clue.prompt)}</p>` : ''}
       ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>Zug beenden</button>` : ''}
     </div>`;
@@ -443,7 +542,7 @@ function stage() {
 
 function board(before) {
   const { game, phase, you } = state;
-  const guessing = phase === 'guess' && you.team === game.turn && !you.master;
+  const guessing = phase === 'guess' && you.team === game.turn && (you.shared ? you.master : !you.master);
   const cards = game.cards.map((card, i) => {
     const fresh = card.revealed && before?.game && before.game.cards[i].word === card.word && !before.game.cards[i].revealed;
     const classes = ['card', card.kind ?? '', card.revealed ? 'revealed' : '', fresh ? 'fresh' : '', card.marked ? 'marked' : ''];

@@ -72,8 +72,8 @@ export class Room {
   }
 
   /**
-   * For playing on one computer: a window for both Slopkünstler and one for everyone who guesses.
-   * Each is a player who acts for whichever team has the turn. Nameless, so that nobody can take
+   * For playing on one computer: a window for both Slopkünstler, who also click for the guessers, and
+   * one that only shows the game to them. Each is a player in whichever team has the turn. Nameless, so that nobody can take
    * their seats through `join`. Returns their tokens.
    */
   makeLocal() {
@@ -310,6 +310,10 @@ export class Room {
   need(player, phase, master) {
     if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
     if (this.teamOf(player) !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
+    if (player.shared) {
+      if (!player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
+      return;
+    }
     if (player.master !== master) {
       throw new GameError(master ? 'Das darf nur der Slopkünstler.' : 'Slopkünstler raten nicht mit.');
     }
@@ -359,7 +363,7 @@ export class Room {
         revealed: c.revealed,
         kind: c.revealed || over || player.master ? c.kind : null,
         marks: [...c.marks].map((id) => names.get(id)).filter(Boolean),
-        marked: c.marks.has(player.id),
+        marked: player.shared ? c.marks.size > 0 : c.marks.has(player.id),
       })),
       clue: g.clue && (published || ownClue)
         ? {

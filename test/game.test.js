@@ -142,7 +142,7 @@ test('settings of a running game can only be changed in debug rooms', () => {
   assert.equal(g.room.lab, null);
 });
 
-test('on one computer two windows play for both teams', () => {
+test('on one computer the artists play for everyone, the other window only shows', () => {
   const room = new Room('TEST');
   room.settings.rerolls = 0;
   const { artists, guessers } = room.makeLocal();
@@ -151,13 +151,15 @@ test('on one computer two windows play for both teams', () => {
   room.start();
   for (let i = 0; i < 2; i++) {
     const turn = room.game.turn;
-    assert.throws(() => room.prompt(guesser, 'qwertz', 1), /Slopkünstler/);
+    assert.throws(() => room.prompt(guesser, 'qwertz', 1), /nur an/);
     room.painted(room.prompt(artist, 'qwertz', 1), ['img']);
-    assert.throws(() => room.reveal(artist, 0), /raten nicht/);
+    assert.throws(() => room.reveal(guesser, 0), /nur an/);
+    room.mark(artist, room.game.cards.findIndex((c) => !c.revealed));
+    assert.equal(room.view(guesser).game.cards.filter((c) => c.marked).length, 1);
     const seen = JSON.stringify(room.view(guesser));
     assert.ok(!seen.includes('qwertz') && room.view(guesser).game.cards.every((c) => c.revealed || c.kind === null));
     assert.ok(room.view(artist).game.cards.every((c) => c.kind));
-    room.reveal(guesser, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
+    room.reveal(artist, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
     assert.notEqual(room.game.turn, turn);
   }
   const visitor = room.players.get(room.join('Besuch'));

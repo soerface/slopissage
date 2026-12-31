@@ -169,7 +169,7 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
   position: absolute; inset: 3px 4px auto; font-size: clamp(8px, 7.5cqi, 12px); line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft);
 }
-.marked .face { box-shadow: 0 0 0 3px var(--gold); }
+.marked .face { outline: 4px solid var(--gold); outline-offset: 1px; }
 .flip {
   position: absolute; inset: auto 4px 4px; min-height: 0; height: 30%; padding: 0;
   font-size: clamp(9px, 9.5cqi, 15px); line-height: 1; font-weight: 650; background: var(--gold); border-color: var(--gold-dark);
@@ -262,29 +262,11 @@ dialog::backdrop { background: #000c; }
 }
 @media (max-width: 800px) { #lab form { grid-template-columns: minmax(0, 1fr); } }
 
-/* the guessers' window on a big screen, read from the sofa */
 .plaque ol { padding-left: 1.3rem; display: grid; gap: .35rem; }
 .ready { min-height: 44px; display: grid; place-content: center; font-weight: 650; color: var(--wall); }
-.chosen dl { display: grid; gap: .4rem; }
-.chosen dl div { display: flex; justify-content: space-between; gap: 1rem; }
-.chosen dd { margin: 0; font-weight: 650; }
 .turn { font-size: 1.7rem; }
 .turn.red { color: var(--red); }
 .turn.blue { color: var(--blue); }
-@media (min-width: 1000px) {
-  [data-side=raten][data-screen=play] main { max-width: 2200px; grid-template-columns: min(34vw, 52vh) minmax(0, 1fr); }
-  [data-side=raten] #options { order: -1; }
-  [data-side=raten] #options dl { font-size: clamp(.9rem, 1.05vw, 1.4rem); }
-  [data-side=raten] #stage { font-size: clamp(1rem, 1.25vw, 1.7rem); }
-  [data-side=raten] .turn { font-size: 1.9em; }
-  [data-side=raten] .count { font-size: 1.5em; }
-  [data-side=raten] .count b { font-size: 2.6em; }
-  [data-side=raten] #board { max-width: 142vh; }
-  [data-side=raten] .word { font-size: clamp(10px, 14.5cqi, 60px); }
-  [data-side=raten] .word.medium { font-size: clamp(9px, 12.5cqi, 52px); }
-  [data-side=raten] .word.long { font-size: clamp(7.5px, 10.5cqi, 44px); }
-}
-
 @media (max-width: 800px) {
   [data-screen=play] main { grid-template-columns: minmax(0, 1fr); padding: .6rem; }
   /* picture and label side by side, so that the board fits below them */
@@ -308,4 +290,74 @@ dialog::backdrop { background: #000c; }
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   .painting i { animation: none; }
+}
+
+/* The guessers' window: on a television or projector, seen from afar. All sizes follow the screen,
+   and nothing may ever need scrolling. */
+[data-side=raten] { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-size: clamp(9px, 2.3vmin, 60px); }
+[data-side=raten] #top { flex: none; }
+[data-side=raten] header { flex-wrap: nowrap; padding: .4em 2vw; }
+[data-side=raten] .score { font-size: 1.5em; }
+[data-side=raten] header .quiet { margin-left: auto; font-size: .8em; min-height: 0; }
+[data-side=raten] main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 2vmin 2vw; display: grid; gap: 2vmin 2vw; }
+@media (display-mode: fullscreen) { [data-side=raten] header .quiet { visibility: hidden; } }
+
+[data-side=raten][data-screen=lobby] main { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); }
+.welcome { display: grid; align-content: center; gap: 3vmin; text-align: center; }
+[data-side=raten] .title { padding: 9vmin 1rem; }
+[data-side=raten] .title h1 { font-size: min(11vmin, 7vw); }
+[data-side=raten] .title p { font-size: min(5vmin, 3vw); margin-top: 1vmin; }
+[data-side=raten] .soon { font: 600 min(6vmin, 4vw)/1.2 var(--serif); }
+.howto { align-content: center; padding: 3vmin 4vmin; font-size: min(3.6vmin, 2.1vw); line-height: 1.35; }
+.howto h2 { font-size: 1.6em; }
+.howto ol { gap: .7em; padding-left: 1.5em; }
+.howto li::marker { font-weight: 700; color: var(--red); }
+.chosen { grid-column: 1 / -1; }
+.chosen dl { display: flex; flex-wrap: wrap; justify-content: center; gap: .3em 2em; font-size: min(.9em, 1.15vw); }
+.chosen dl div { display: flex; gap: .5em; }
+.chosen dt { opacity: .75; }
+.chosen dd { margin: 0; font-weight: 650; }
+
+[data-side=raten][data-screen=play] main { grid-template: minmax(0, 1fr) auto / min(36vw, 62vh) minmax(0, 1fr); align-items: stretch; }
+[data-side=raten] #stage { display: flex; flex-direction: column; gap: 2vmin; min-height: 0; }
+[data-side=raten] .fit { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+[data-side=raten] #stage .frame { width: min(100cqw, 100cqh); margin: 0; padding: 2vmin; }
+[data-side=raten] .art { position: relative; cursor: default; }
+[data-side=raten] .art img, [data-side=raten] .art .blank { animation: appear .8s ease-out; }
+@keyframes appear { from { opacity: 0; } }
+.caption {
+  position: absolute; inset: auto 0 0; padding: .6em .7em; display: flex; flex-wrap: wrap; gap: .3em; align-items: center;
+  background: #17150fd9; color: #fff;
+}
+.caption q { width: 100%; font-style: italic; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+[data-side=raten] #stage .plaque { padding: 1.6vmin 2vmin; gap: .3em; }
+[data-side=raten] #stage h2 { font-size: 1.9em; }
+[data-side=raten] #stage h2.red { color: var(--red); }
+[data-side=raten] #stage h2.blue { color: var(--blue); }
+[data-side=raten] .count { font-size: 1.4em; line-height: 1.1; }
+[data-side=raten] .count b { font-size: 2.4em; }
+
+[data-side=raten] #board { min-height: 0; }
+[data-side=raten] .cards { height: 100%; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 1.1vmin; }
+[data-side=raten] .card { aspect-ratio: auto; container-type: size; }
+[data-side=raten] .word { font-size: min(14.5cqi, 42cqb); }
+[data-side=raten] .word.medium { font-size: min(12.5cqi, 42cqb); }
+[data-side=raten] .word.long { font-size: min(10.5cqi, 42cqb); }
+[data-side=raten] .marked .face { outline-width: .9vmin; outline-offset: -.2vmin; }
+
+#strip { grid-column: 1 / -1; min-width: 0; overflow: hidden; }
+#strip:empty { display: none; }
+#strip ul { display: flex; gap: 1.2vmin; width: max-content; }
+#strip ul.moving { animation: wander 20s ease-in-out infinite alternate; }
+@keyframes wander { 0%, 8% { transform: none; } 92%, 100% { transform: translateX(var(--hidden)); } }
+#strip li { display: flex; height: 13vmin; background: var(--ivory); color: var(--ink); border-left: .8vmin solid; border-radius: 3px; overflow: hidden; }
+#strip li.red { border-color: var(--red); }
+#strip li.blue { border-color: var(--blue); }
+#strip img { height: 100%; aspect-ratio: 1; object-fit: cover; }
+#strip li > div { padding: .4em .6em; font-size: .85em; }
+#strip p { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; justify-content: start; justify-items: start; gap: .25em; margin-top: .3em; }
+
+@media (max-aspect-ratio: 1/1) {
+  [data-side=raten][data-screen=lobby] main { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
+  [data-side=raten][data-screen=play] main { grid-template: 45% minmax(0, 1fr) auto / minmax(0, 1fr); }
 }

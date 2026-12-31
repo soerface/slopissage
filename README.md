@@ -27,8 +27,9 @@ Tests: `npm test`.
 ## An einem Rechner spielen
 
 „An einem Rechner spielen“ auf der Startseite öffnet einen Raum für zwei Fenster desselben Browsers: das
-Ratefenster für den großen Bildschirm, und eins mit den Farben, vor dem beide Slopkünstler sitzen. Beide
-gelten immer für das Team, das gerade dran ist.
+Ratefenster für den großen Bildschirm, und eins mit den Farben, vor dem beide Slopkünstler sitzen. Das
+Ratefenster zeigt nur an, die Slopkünstler klicken auch für ihr Team. Solange sie überlegen, laufen dort
+die bisherigen Bilder als Diashow.
 
 ## Regeln
 
