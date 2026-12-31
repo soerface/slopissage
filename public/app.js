@@ -469,7 +469,8 @@ function home() {
         <p>In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten
           darf und ob Wörter vom Tisch im Prompt stehen dürfen.</p>
       </details>
-      <footer>Von <a href="https://soerface.de">soerface</a> · <a href="https://github.com/soerface/slopissage">Quellcode auf GitHub</a> · Powered by Stability AI</footer>
+      <footer><p>Ideen, Anregungen oder einen Fehler gefunden? Gern als <a href="https://github.com/soerface/slopissage/issues">Issue auf GitHub</a>.</p>
+        Von <a href="https://soerface.de">soerface</a> · <a href="https://github.com/soerface/slopissage">Quellcode auf GitHub</a> · Powered by Stability AI</footer>
     </div>`;
 }
 
