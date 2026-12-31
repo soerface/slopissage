@@ -307,7 +307,11 @@ dialog::backdrop { background: #000c; }
 }
 @media (max-width: 480px) {
   header { flex-wrap: nowrap; }
-  .me { min-width: 0; font-size: .92rem; overflow-wrap: anywhere; }
+  header { gap: .35rem; }
+  .me { min-width: min-content; font-size: .88rem; }
+  .code { padding: .5rem .6rem; letter-spacing: .06em; }
+  .score { font-size: 1rem; }
+  header .quiet { font-size: .82rem; }
   header .score small, .code small { display: none; }
   .teams { gap: .5rem; }
   .team { padding: .7rem; }
