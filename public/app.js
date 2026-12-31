@@ -377,26 +377,49 @@ function topBar() {
     <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
 }
 
+const MODE_ART = {
+  // a big screen with a small one in front of it
+  local: `<svg viewBox="0 0 200 90" aria-hidden="true"><rect x="42" y="4" width="116" height="62" rx="3" class="gold"/><rect x="48" y="10" width="104" height="50" class="screen"/>
+    <path d="M60 50c12-34 22 14 34-10s22 14 44-14" class="squiggle"/><rect x="78" y="58" width="44" height="26" rx="2" class="ink"/><rect x="82" y="62" width="36" height="18" class="paper"/><path d="M68 86h64" class="line"/></svg>`,
+  // several devices connected to each other
+  online: `<svg viewBox="0 0 200 90" aria-hidden="true"><path d="M42 48 100 24l58 24" class="line dashed"/><rect x="72" y="6" width="56" height="38" rx="3" class="gold"/><rect x="77" y="11" width="46" height="28" class="screen"/>
+    <path d="M83 33c6-18 11 8 17-5s10 7 17-7" class="squiggle"/><rect x="26" y="38" width="28" height="48" rx="4" class="red"/><rect x="30" y="44" width="20" height="34" class="paper"/><rect x="146" y="38" width="28" height="48" rx="4" class="blue"/><rect x="150" y="44" width="20" height="34" class="paper"/></svg>`,
+};
+
 function home() {
   const invited = roomInUrl();
   const last = localStorage.getItem(lastRoom);
   const name = esc(localStorage.getItem(`name-${slot}`) ?? '');
+  const nameField = `<label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>`;
   return `
-    <div class="home">
+    <div class="home ${invited ? '' : 'wide'}">
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? 'Zurück zum Spiel an diesem Rechner' : `Zurück in Raum ${last}`}</button>` : ''}
-      <form class="plaque" data-form="${invited ? 'join' : 'create'}">
-        <label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>
-        ${invited
-          ? `<button class="main">Raum ${invited} betreten</button>
-             <button type="button" class="quiet" data-do="forget">Lieber einen anderen Raum</button>`
-          : `<button class="main">Neuen Raum öffnen</button>
-             <div class="or">oder mitspielen</div>
-             <div class="row"><input id="code" maxlength="4" placeholder="Code" aria-label="Raumcode" autocomplete="off" autocapitalize="characters">
-             <button type="button" data-do="join">Beitreten</button></div>`}
-      </form>
-      ${invited ? '' : `<div class="plaque"><button data-do="local">An einem Rechner spielen</button>
-        <p class="hint">Mit zwei Fenstern: eins zum Zuschauen und Raten auf dem großen Bildschirm, eins zum Bedienen für beide Slopkünstler.</p></div>`}
+      ${invited ? `<form class="plaque" data-form="join">${nameField}
+        <button class="main">Raum ${invited} betreten</button>
+        <button type="button" class="quiet" data-do="forget">Zur Startseite</button></form>` : `<div class="modes">
+        <section class="plaque">
+          ${MODE_ART.local}
+          <h2>An einem Rechner</h2>
+          <p>Ihr sitzt alle zusammen. Ein Fenster kommt auf den Fernseher oder die Leinwand, vor dem anderen sitzen die beiden Slopkünstler.</p>
+          <ul class="needs">
+            <li>Ein Rechner mit zweitem Bildschirm</li>
+            <li>Mindestens vier Leute</li>
+            <li>Kein Raumcode, keine Handys</li>
+          </ul>
+          <button class="main" data-do="local">Lokal spielen</button>
+        </section>
+        <form class="plaque" data-form="create">
+          ${MODE_ART.online}
+          <h2>Online</h2>
+          <p>Alle spielen am eigenen Gerät, egal ob Handy oder Rechner. Ihr trefft euch in einem Raum mit Code.</p>
+          ${nameField}
+          <button class="main">Neuen Raum öffnen</button>
+          <div class="or">oder einem Raum beitreten</div>
+          <div class="row"><input id="code" maxlength="4" placeholder="Code" aria-label="Raumcode" autocomplete="off" autocapitalize="characters">
+          <button type="button" data-do="join">Beitreten</button></div>
+        </form>
+      </div>`}
       <details class="plaque rules"><summary>Spielregeln</summary>
         <p>Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.</p>
         <h3>Die Teams</h3>
