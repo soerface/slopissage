@@ -96,6 +96,15 @@ async function act(type, args = {}) {
   }
 }
 
+/** Has the game been updated since this page was loaded? Then the next one goes on with the work. */
+function outdatedPage() {
+  const { version } = document.documentElement.dataset;
+  if (state.version === version || sessionStorage.getItem('reloaded') === state.version) return false;
+  sessionStorage.setItem('reloaded', state.version); // only once, should it not help
+  sessionStorage.setItem('work', JSON.stringify({ workKey, number, draft: $('#prompt')?.value ?? draft, chosen }));
+  return true;
+}
+
 function connect(code, token) {
   session = { code, token };
   stream?.close();
@@ -104,6 +113,7 @@ function connect(code, token) {
     document.body.classList.remove('offline');
     const before = state;
     state = JSON.parse(event.data);
+    if (outdatedPage()) return location.reload();
     if (before?.phase !== state.phase) restartSlides();
     render(before);
     // On one computer both windows share the speakers, so only the Slopkünstler's plays.
@@ -643,7 +653,9 @@ function findWork() {
   const key = [state.code, game.cards[0].word, work.team, game.history.filter((c) => c.team === work.team).length].join();
   if (key !== workKey) {
     workKey = key;
-    number = draft = chosen = null;
+    const kept = JSON.parse(sessionStorage.getItem('work') ?? '{}'); // see outdatedPage
+    ({ number, draft, chosen } = kept.workKey === key ? kept : { number: null, draft: null, chosen: null });
+    sessionStorage.removeItem('work');
   }
   if (work.step !== 'clue') draft = null; // it has been sent
   if (work.step !== 'review') chosen = null;

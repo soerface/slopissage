@@ -12,6 +12,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
     volumes:
       - shared:/shared
+      - data:/data # the rooms, so that updates don't end any games
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -33,4 +34,5 @@ services:
 
 volumes:
   shared:
+  data:
   models:

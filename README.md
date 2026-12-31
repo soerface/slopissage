@@ -59,6 +59,14 @@ Es dürfen auch mehrere Painter sein. Ist keiner da, sagt die Seite, dass das At
 Auf einem öffentlichen Server gehört ein Reverse-Proxy mit HTTPS davor, und `TRUST_PROXY=1` in `.env`, damit
 die Limits pro Besucher zählen.
 
+### Updates
+
+    docker compose pull && docker compose up -d
+
+Laufende Spiele überstehen das: Räume und Bilder liegen im Volume `data` und werden nach dem Neustart geladen,
+angefangene Bilder weitergemalt. Offene Seiten verbinden sich neu und laden, wenn nötig, die neue Version. Räume,
+die 12 Stunden lang niemand benutzt, werden samt Bildern gelöscht.
+
 ### Statistik
 
 Mit `METRICS_PORT` liefert das Spiel auf einem eigenen Port Zahlen für [Prometheus](https://prometheus.io),
@@ -82,13 +90,18 @@ Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 | Datei | Inhalt |
 | --- | --- |
 | `game.js` | Regeln, und in `Room.view`, was eine Person sehen darf |
-| `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume und Bilder, alles nur im Speicher |
+| `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume und Bilder |
+| `store.js` | Räume und Bilder über einen Neustart retten |
 | `studio.js` | Warteschlange der Bilder und die Schnittstelle für Painter |
 | `limits.js`, `metrics.js`, `token.js`, `png.js` | Limits, Statistik, Schlüssel der Painter, Metadaten entfernen |
 | `words.js` | Wortlisten deutsch und englisch, fast nur Wörter mit mehreren Bedeutungen |
 | `public/i18n.js` | Englische Übersetzung. Schlüssel sind die deutschen Texte im Code, ein Test findet vergessene |
 | `public/` | Oberfläche, ohne Build-Schritt |
 | `painter/` | Worker, Bild-KI und Qualitätsstufen |
+
+**Räume älterer Versionen müssen weiter funktionieren.** `test/saved/` enthält gespeicherte Räume, die ein Test lädt und
+zu Ende spielt. Ändert sich, was `Room.serialize` speichert, kommen neue Beispiele dazu (`node scripts/save-rooms.js NAME`),
+die alten bleiben unverändert.
 
 Das Modell ist für 512 px, 1 bis 4 Schritte und einen CFG-Wert von 1 gemacht. Je weiter weg davon, desto
 schlechter die Bilder, und genau das nutzen die Qualitätsstufen in `painter/worker.js`. Verschiedene Werte bei

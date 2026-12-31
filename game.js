@@ -80,6 +80,69 @@ export class Room {
     this.touched = Date.now();
   }
 
+  // --- keeping a room over a restart ---
+
+  /**
+   * Everything about the room as plain JSON. Rooms saved by an older version have to work with every
+   * newer one: `Room.restore` fills in what they don't have, and test/saved/ has examples of them.
+   */
+  serialize() {
+    const { game: g } = this;
+    return {
+      format: 1,
+      code: this.code,
+      local: this.local,
+      settings: this.settings,
+      phase: this.phase,
+      results: this.results,
+      touched: this.touched,
+      usedWords: [...this.usedWords],
+      players: [...this.players].map(([token, player]) => [token, { ...player, online: 0 }]),
+      game: g && {
+        ...g,
+        cards: g.cards.map((c) => ({ ...c, marks: [...c.marks] })),
+        // The clue that is being guessed is also the last one in the history.
+        clue: g.history.includes(g.clue) ? g.history.indexOf(g.clue) : g.clue,
+        saved: [...g.saved],
+      },
+    };
+  }
+
+  static restore(data) {
+    if (data.format !== 1) throw new Error(`unknown format ${data.format}`);
+    const room = new Room(data.code);
+    for (const [key, value] of Object.entries(data.settings)) {
+      if (Object.hasOwn(SETTINGS, key) && SETTINGS[key].includes(value)) room.settings[key] = value;
+    }
+    room.local = data.local ?? false;
+    room.phase = data.phase;
+    room.results = data.results ?? [];
+    room.touched = data.touched ?? Date.now();
+    room.usedWords = new Set(data.usedWords);
+    room.players = new Map(data.players.map(([token, player]) => [token, { ...player, online: 0 }]));
+    if (!data.game) return room;
+
+    const clue = (c) => c && { images: [], image: null, guesses: [], rerollsLeft: 0, again: false, ready: null, wordsLeft: null, job: null, ...c };
+    const history = data.game.history.map(clue);
+    room.game = {
+      next: null,
+      critic: null,
+      round: 0,
+      ...data.game,
+      cards: data.game.cards.map((c) => ({ ...c, marks: new Set(c.marks) })),
+      history,
+      clue: typeof data.game.clue === 'number' ? history[data.game.clue] : clue(data.game.clue),
+      saved: new Map(data.game.saved ?? []),
+    };
+    room.game.next = clue(room.game.next);
+    return room;
+  }
+
+  /** Pictures that were ordered but not finished before the restart. */
+  openJobs() {
+    return [this.game?.clue?.job, this.game?.next?.job].filter((job) => job && this.wants(job));
+  }
+
   /**
    * Returns the player's token. Whoever comes back without theirs (another device or browser) gets
    * the old seat by giving the same name.

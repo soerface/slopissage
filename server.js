@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { GameError, Room } from './game.js';
 import { Limit, clientKey } from './limits.js';
 import { Metrics } from './metrics.js';
+import { Store } from './store.js';
 import { Studio } from './studio.js';
 import { painterToken } from './token.js';
 
@@ -27,6 +29,11 @@ const FILES = {
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
 
+// Changes with everything that the browsers load. Pages from before an update reload themselves.
+const VERSION = createHash('sha256')
+  .update(Object.values(FILES).map(([file]) => readFileSync(new URL(`public/${file}`, import.meta.url), 'base64')).join())
+  .digest('hex').slice(0, 12);
+
 const HEADERS = {
   'content-security-policy': "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff',
@@ -37,6 +44,9 @@ const rooms = new Map(); // code -> Room
 const streams = new Map(); // code -> Map(response -> player)
 const images = new Map(); // id -> { type, data, code }, oldest first
 let imageBytes = 0;
+
+const store = new Store(process.env.DATA_DIR);
+const changed = new Set(); // rooms that are not saved yet
 
 const metrics = new Metrics();
 const studio = new Studio(metrics);
@@ -81,14 +91,16 @@ function newRoom(lang) {
 }
 
 function broadcast(room) {
-  for (const [res, player] of streams.get(room.code) ?? []) send(res, 'state', { ...room.view(player), open: studio.open });
+  changed.add(room);
+  for (const [res, player] of streams.get(room.code) ?? []) send(res, 'state', { ...room.view(player), open: studio.open, version: VERSION });
 }
 
 const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
-function keepImage(id, image) {
+function keepImage(id, image, saved = false) {
   images.set(id, image);
   imageBytes += image.data.length;
+  if (!saved) store.saveImage(id, image);
   for (const old of images.keys()) {
     if (imageBytes <= IMAGE_MEMORY) break;
     dropImage(old);
@@ -96,7 +108,10 @@ function keepImage(id, image) {
 }
 
 function dropImage(id) {
-  imageBytes -= images.get(id)?.data.length ?? 0;
+  const image = images.get(id);
+  if (!image) return;
+  imageBytes -= image.data.length;
+  store.removeImage(id, image.code);
   images.delete(id);
 }
 
@@ -118,13 +133,19 @@ function runCritic(room) {
   }, CRITIC_DELAY);
 }
 
-/** Tells all windows to close and forgets the room. */
-function closeRoom(room) {
-  const listeners = [...streams.get(room.code).keys()];
+function forgetRoom(room) {
   room.toRest();
   tidyImages(room);
   rooms.delete(room.code);
   streams.delete(room.code);
+  changed.delete(room);
+  store.removeRoom(room.code);
+}
+
+/** Tells all windows to close and forgets the room. */
+function closeRoom(room) {
+  const listeners = [...streams.get(room.code).keys()];
+  forgetRoom(room);
   for (const res of listeners) {
     send(res, 'quit', null);
     res.end();
@@ -133,7 +154,7 @@ function closeRoom(room) {
 
 async function paintJob(room, job) {
   const ids = job.images;
-  for (let i = 0; i < job.count; i++) {
+  for (let i = ids.length; i < job.count; i++) {
     if (!room.wants(job)) break; // the game has ended
     try {
       const picture = await studio.paint(job.prompt, job.quality, () => room.wants(job));
@@ -272,7 +293,8 @@ async function handle(req, res) {
 
   if (req.method === 'GET' && Object.hasOwn(FILES, path)) {
     const [file, type] = FILES[path];
-    return reply(res, 200, await readFile(new URL(`public/${file}`, import.meta.url)), type);
+    const content = await readFile(new URL(`public/${file}`, import.meta.url), path === '/' ? 'utf8' : null);
+    return reply(res, 200, path === '/' ? content.replace('VERSION', VERSION) : content, type);
   }
   if (req.method === 'GET' && path.startsWith('/img/')) {
     const image = images.get(path.slice(5));
@@ -339,12 +361,9 @@ setInterval(() => {
 }, 25_000).unref();
 
 setInterval(() => {
-  for (const [code, room] of rooms) {
+  for (const [code, room] of [...rooms]) {
     if (streams.get(code).size || Date.now() - room.touched < ROOM_LIFETIME) continue;
-    room.toRest();
-    tidyImages(room);
-    rooms.delete(code);
-    streams.delete(code);
+    forgetRoom(room);
   }
 }, 60_000).unref();
 
@@ -364,6 +383,46 @@ if (process.env.METRICS_PORT) {
   );
 }
 
-for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
+function saveRooms() {
+  for (const room of changed) if (rooms.get(room.code) === room) store.saveRoom(room);
+  changed.clear();
+}
+setInterval(saveRooms, 1000).unref(); // for the case of a crash
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    saveRooms();
+    process.exit(0);
+  });
+}
+
+/** Goes on where the last process has stopped. */
+function restore() {
+  for (const { code, data } of store.rooms()) {
+    try {
+      const room = Room.restore(data());
+      if (room.code !== code) throw new Error('wrong code');
+      room.view([...room.players.values()][0]); // fails now rather than in front of the players
+      rooms.set(code, room);
+      streams.set(code, new Map());
+    } catch (error) {
+      console.error(`room ${code} can't be restored:`, error.message);
+      store.removeRoom(code);
+    }
+  }
+  for (const { id, code, data } of store.images()) {
+    if (rooms.get(code)?.imagesInUse().has(id)) keepImage(id, { type: 'image/png', data: data(), code }, true);
+    else store.removeImage(id, code);
+  }
+  for (const room of rooms.values()) {
+    room.openJobs().forEach((job) => {
+      job.images = job.images.filter((id) => images.has(id));
+      paintJob(room, job);
+    });
+    runCritic(room);
+  }
+  if (rooms.size) console.log(`${rooms.size} rooms restored`);
+}
+restore();
 
 server.listen(PORT, HOST, () => console.log(`http://${HOST}:${server.address().port}`));

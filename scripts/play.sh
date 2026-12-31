@@ -8,7 +8,7 @@ unset LD_LIBRARY_PATH
 SD_SERVER=$(nix build --no-link --print-out-paths nixpkgs#stable-diffusion-cpp-vulkan)/bin/sd-server
 export SD_SERVER
 
-node server.js &
+DATA_DIR=${DATA_DIR:-.data} node server.js &
 trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
 trap 'exit 0' INT TERM
 until [ -f "${TOKEN_FILE:-.painter-token}" ] || [ -n "${PAINTER_TOKEN:-}" ]; do sleep 0.2; done
