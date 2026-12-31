@@ -59,13 +59,15 @@ for (const signal of ['SIGTERM', 'SIGKILL']) {
       const lost = await s.order(); // the painter is at work on the second one
       const before = await s.view(code, artists);
       assert.equal(before.game.clue.images.length, 1);
+      const quiet = await s.post('/api/rooms', { name: 'Anna' }); // nobody is connected yet
       if (signal === 'SIGKILL') await sleep(1300); // saved every second
 
       await s.stop(signal);
       writeFileSync(join(dir, 'images', 'ZZZZ.orphan.png'), 'x');
       writeFileSync(join(dir, 'rooms', 'QQQQ.json'), '{"format":1,"broken');
       s = await serve(dir, port);
-      assert.match(s.server.output, /1 rooms restored/);
+      assert.match(s.server.output, /2 rooms restored/);
+      assert.equal((await s.view(quiet.code, quiet.token)).you.name, 'Anna');
       assert.match(s.server.output, /QQQQ can't be restored/);
 
       const again = await s.order();
@@ -89,7 +91,7 @@ for (const signal of ['SIGTERM', 'SIGKILL']) {
       assert.equal(readdirSync(join(dir, 'images')).length, 1); // only the one that is still needed
       await act({ type: 'lobby' });
       await act({ type: 'quit' });
-      assert.deepEqual([...readdirSync(join(dir, 'images')), ...readdirSync(join(dir, 'rooms'))], []);
+      assert.deepEqual([...readdirSync(join(dir, 'images')), ...readdirSync(join(dir, 'rooms'))], [`${quiet.code}.json`]);
     } finally {
       await s.stop('SIGKILL');
       rmSync(dir, { recursive: true });

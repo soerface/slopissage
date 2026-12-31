@@ -87,6 +87,7 @@ function newRoom(lang) {
   rooms.set(code, room);
   streams.set(code, new Map());
   metrics.rooms.add(1);
+  changed.add(room);
   return room;
 }
 
