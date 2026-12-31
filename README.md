@@ -19,10 +19,6 @@ Allein ausprobieren: Raum öffnen, dann besetzen Bots die freien Plätze:
 
     node scripts/bots.js ABCD
 
-Oder `http://localhost:8765/#debug` öffnen: ein laufendes Spiel, in dem man alle Rollen in einem Tab
-spielt, mit einer Leiste zum Wechseln. Alle Einstellungen lassen sich dort im Spiel ändern. Dort gibt es auch das „Bildlabor“, um Optionen des Bildmodells
-auszuprobieren.
-
 Oder mehrere Tabs mit `?p=2`, `?p=3`, … öffnen, jeder ist dann eine eigene Person.
 
 Tests: `npm test`.
@@ -57,7 +53,6 @@ Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Außerdem:
 | `painter.js` | Prompt → Bild, Qualitätsstufen |
 | `words.js` | Wortliste deutsch/englisch |
 | `public/sounds.js` | Soundeffekte, im Browser erzeugt |
-| `public/lab.js` | Bildlabor des Debug-Modus |
 | `public/` | Oberfläche, ohne Build-Schritt (`vendor/qrcode.mjs`: qrcode-generator 2.0.4, MIT) |
 
 Keine Abhängigkeiten. Räume überleben keinen Neustart des Servers.

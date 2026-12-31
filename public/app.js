@@ -1,4 +1,3 @@
-import { openLab } from './lab.js';
 import { muted, play, soundsFor, toggleSound, unlock } from './sounds.js';
 import qrcode from './vendor/qrcode.mjs';
 
@@ -102,7 +101,6 @@ function connect(code, token) {
     render(before);
     // On one computer both windows share the speakers, so only the Slopkünstler's plays.
     if (side !== 'raten') play(soundsFor(before, state));
-    followTurn();
   });
   stream.addEventListener('quit', () => {
     localStorage.removeItem(`local-${code}`);
@@ -139,7 +137,7 @@ async function reconnect(failed) {
 
 function leave() {
   stream?.close();
-  stream = state = session = puppets = side = null;
+  stream = state = session = side = null;
   document.body.classList.remove('offline');
   history.replaceState(null, '', location.pathname + location.search);
   render();
@@ -326,61 +324,6 @@ function renderScreen(before) {
 
 addEventListener('resize', moveStrip);
 
-// --- debug mode: open /#debug to play all roles of a running game in one tab ---
-
-const PUPPETS = [
-  ['Rita', 'red', true, 'Rot promptet'], ['Ralf', 'red', false, 'Rot rät'],
-  ['Berta', 'blue', true, 'Blau promptet'], ['Bernd', 'blue', false, 'Blau rät'],
-  ['Zoe', null, false, 'Zuschauer'],
-];
-let puppets = null; // their tokens, in the order of PUPPETS
-let follow = true; // always show whoever has to act
-
-async function startDebug() {
-  try {
-    const { code, token } = await post('/api/rooms', { name: 'Debug' });
-    puppets = [];
-    for (const [name, team, master] of PUPPETS) {
-      const joined = await post(`/api/rooms/${code}/join`, { name, puppet: true });
-      puppets.push(joined.token);
-      await post(`/api/rooms/${code}/act`, { token: joined.token, type: 'sit', team, master });
-    }
-    const settings = JSON.parse(localStorage.getItem('debug-settings') ?? '{}');
-    for (const [key, value] of Object.entries(settings)) {
-      // Those of an older version may be invalid.
-      await post(`/api/rooms/${code}/act`, { token, type: 'set', key, value }).catch(() => {});
-    }
-    await post(`/api/rooms/${code}/act`, { token, type: 'start' });
-    localStorage.setItem(`debug-${code}`, JSON.stringify(puppets));
-    history.replaceState(null, '', `${location.pathname}${location.search}#debug-${code}`);
-    connect(code, puppets[0]);
-  } catch (error) {
-    toast(error.message);
-  }
-}
-
-/** All settings, changeable while playing and kept for the next debug game. */
-function debugSettings() {
-  return `<div class="plaque settings">${settings()
-    .map(([key, [label, options]]) => key === 'mode' && (state.settings.mode === 'duo') !== state.duo
-      ? choice(key, `${label} (ab dem nächsten Spiel)`, options)
-      : key === 'quality' && state.lab
-      ? choice(key, `${label} (gerade: Bildlabor)`, options, false)
-      : choice(key, label, options))
-    .join('')}</div>`;
-}
-
-function followTurn() {
-  if (!puppets || !follow || !['clue', 'review', 'guess'].includes(state.phase)) return;
-  const next = puppets[PUPPETS.findIndex(([, team, master]) => team === state.game.turn && master === (state.phase !== 'guess'))];
-  if (next !== session.token) connect(session.code, next);
-}
-
-function debugBar() {
-  const buttons = PUPPETS.map(([, , , label], i) => `<button data-do="puppet" data-index="${i}" aria-pressed="${puppets[i] === session?.token}">${label}</button>`);
-  return `${buttons.join('')}<button data-do="follow" aria-pressed="${follow}">Automatisch wechseln</button><button data-do="debug">Neues Spiel</button><button class="main" data-do="lab">Bildlabor</button>`;
-}
-
 let toastTimer;
 function toast(text) {
   $('#toast').textContent = text;
@@ -404,8 +347,6 @@ function render(before) {
   document.body.dataset.screen = screen;
   document.body.dataset.side = side ?? '';
   document.body.dataset.turn = (state?.phase === 'over' ? state.game.winner : state?.game?.turn) ?? '';
-  document.body.classList.toggle('debugging', Boolean(puppets));
-  put('#debug', puppets ? debugBar() : '');
   if (!['clue', 'painting', 'review'].includes(state?.phase)) number = null;
   if (state?.phase !== 'review') chosen = null;
   put('#top', state ? topBar() : '');
@@ -414,12 +355,10 @@ function render(before) {
   if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
   if (screen === 'play') {
     put('#main', '<section id="stage"></section><section id="board"></section><section id="options" aria-label="Einstellungen"></section><section id="below"></section>');
-    const draft = $('#prompt')?.value;
     put('#stage', stage());
-    if (draft && $('#prompt')) $('#prompt').value = draft; // a setting changed the form around it
     showNumbers();
     showChosen();
-    put('#options', state.local ? '' : puppets ? debugSettings() : settingsBar());
+    put('#options', state.local ? '' : settingsBar());
     put('#board', board(before));
     put('#below', below());
   }
@@ -539,9 +478,9 @@ function teamPanel(team) {
     </section>`;
 }
 
-function choice(key, label, options, current = true) {
+function choice(key, label, options) {
   return `<fieldset><legend>${label}</legend><div class="choice">${options
-    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${current && state.settings[key] === value}">${text}</button>`)
+    .map(([value, text]) => `<button data-do="set" data-key="${key}" data-value='${JSON.stringify(value)}' aria-pressed="${state.settings[key] === value}">${text}</button>`)
     .join('')}</div></fieldset>`;
 }
 
@@ -561,7 +500,7 @@ const settings = () => Object.entries(SETTINGS).filter(([key]) => key !== 'criti
 /** The settings of the running game, read-only. */
 function settingsBar() {
   return `<dl>${settings().map(([key, [label, options]]) => {
-    const text = key === 'quality' && state.lab ? 'Bildlabor' : options.find(([value]) => value === state.settings[key])[1];
+    const text = options.find(([value]) => value === state.settings[key])[1];
     return `<div><dt>${label}</dt><dd>${text}</dd></div>`;
   }).join('')}</dl>`;
 }
@@ -761,10 +700,7 @@ function showInvite() {
 
 const DO = {
   sit: ({ team, master }) => act('sit', { team, master: Boolean(master) }),
-  set: async ({ key, value }) => {
-    await act('set', { key, value: JSON.parse(value) });
-    if (puppets) localStorage.setItem('debug-settings', JSON.stringify({ ...state.settings, [key]: JSON.parse(value) }));
-  },
+  set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
   start: () => act('start'),
   lobby: () => act('lobby'),
   mark: ({ card }) => act('mark', { card: Number(card) }),
@@ -804,17 +740,6 @@ const DO = {
   },
   quit: () => act('quit'),
   fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
-  puppet: ({ index }) => {
-    follow = false;
-    connect(session.code, puppets[index]);
-  },
-  follow: () => {
-    follow = !follow;
-    render(state);
-    followTurn();
-  },
-  debug: startDebug,
-  lab: () => openLab((path, body) => post(`/api/rooms/${session.code}/${path}`, { ...body, token: session.token }), copy),
   copy: async () => {
     const button = $('#invite [data-do=copy]');
     button.textContent = (await copy(inviteLink())) ? 'Kopiert' : 'Kopieren ging nicht';
@@ -845,14 +770,10 @@ document.addEventListener('keydown', (event) => {
 });
 
 function open() {
-  if (location.hash === '#debug') return startDebug();
   const local = /^#local-([A-Z]{4})-(kunst|raten)$/.exec(location.hash);
   const tokens = local && JSON.parse(localStorage.getItem(`local-${local[1]}`));
   side = tokens ? local[2] : null;
   if (side) return connect(local[1], tokens[side]);
-  const debug = /^#debug-([A-Z]{4})$/.exec(location.hash)?.[1];
-  puppets = debug ? JSON.parse(localStorage.getItem(`debug-${debug}`)) : null;
-  if (puppets) return connect(debug, puppets[0]);
   const code = roomInUrl();
   const token = code && localStorage.getItem(tokenKey(code));
   if (token) connect(code, token);

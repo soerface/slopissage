@@ -68,15 +68,15 @@ export class Room {
     this.game = null;
     this.results = []; // of the games against the critic
     this.local = false; // see makeLocal
-    this.lab = null; // picture options that replace the level, only in debug rooms
     this.touched = Date.now();
   }
 
   /**
    * Returns the player's token. Whoever comes back without theirs (another device or browser) gets
-   * the old seat by giving the same name. `puppet`: always counts as present, for the debug mode.
+   * the old seat by giving the same name.
    */
-  join(name, puppet = false) {
+  join(name) {
+    if (this.local) throw new GameError('In diesem Raum wird an einem Rechner gespielt.');
     const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!clean) throw new GameError('Bitte gib einen Namen ein.');
     const same = [...this.players].find(([, p]) => p.name.toLowerCase() === clean.toLowerCase());
@@ -86,7 +86,7 @@ export class Room {
     }
     if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
     const token = newId();
-    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, puppet, online: puppet ? 1 : 0 });
+    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0 });
     return token;
   }
 
@@ -107,11 +107,6 @@ export class Room {
 
   teamOf(player) {
     return player.shared ? (this.game?.turn ?? null) : player.team;
-  }
-
-  /** Debug rooms are those with puppets. */
-  get debug() {
-    return [...this.players.values()].some((p) => p.puppet);
   }
 
   /** Playing together against the critic, who has the blue words. */
@@ -152,13 +147,16 @@ export class Room {
     this.unmark(player);
   }
 
+  /** The guessers' window on one computer only shows the game. */
+  mayManage(player) {
+    if (player.shared && !player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
+  }
+
   set(key, value) {
-    if (this.phase !== 'lobby' && !this.debug) throw new GameError('Einstellungen gehen nur in der Lobby.');
+    if (this.phase !== 'lobby') throw new GameError('Einstellungen gehen nur in der Lobby.');
     if (!Object.hasOwn(SETTINGS, key) || !SETTINGS[key].includes(value)) throw new GameError('Diese Einstellung gibt es nicht.');
     this.settings[key] = value;
-    if (key === 'mode' && this.phase === 'lobby' && this.duo) this.leaveBlue();
-    if (key === 'quality') this.lab = null;
-    if (key === 'lang') this.game?.cards.forEach((c) => (c.word = c.names[value]));
+    if (key === 'mode' && this.duo) this.leaveBlue();
   }
 
   start() {
@@ -175,7 +173,6 @@ export class Room {
     words.forEach((w) => this.usedWords.add(w.de));
 
     const duo = this.settings.mode === 'duo';
-    if (duo) this.leaveBlue(); // in debug rooms the mode may have changed during the last game
     const first = duo || randomInt(2) ? 'red' : 'blue';
     const kinds = shuffle([
       ...Array(9).fill(first),
@@ -190,7 +187,6 @@ export class Room {
       turn: first,
       cards: words.map((w, i) => ({
         word: w[this.settings.lang],
-        names: { de: w.de, en: w.en },
         forbidden: w.forbidden,
         kind: kinds[i],
         revealed: false,
@@ -266,7 +262,7 @@ export class Room {
 
   paint() {
     this.phase = 'painting';
-    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, options: this.lab, count: this.settings.pictures, images: [] };
+    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, count: this.settings.pictures, images: [] };
     return this.game.job;
   }
 
@@ -428,7 +424,6 @@ export class Room {
       results: this.results,
       phase: this.phase,
       settings: this.settings,
-      lab: this.lab !== null,
       you: { id: player.id, name: player.name, team, master: player.master, shared: Boolean(player.shared) },
       players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, shared: Boolean(p.shared), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,

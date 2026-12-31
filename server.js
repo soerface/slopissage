@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomInt } from 'node:crypto';
 import { GameError, Room } from './game.js';
-import { LEVELS, invalidOption, paint } from './painter.js';
+import { LEVELS, paint } from './painter.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8765);
@@ -15,7 +15,6 @@ const FILES = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/sounds.js': ['sounds.js', 'text/javascript; charset=utf-8'],
-  '/lab.js': ['lab.js', 'text/javascript; charset=utf-8'],
   '/vendor/qrcode.mjs': ['vendor/qrcode.mjs', 'text/javascript; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
@@ -72,13 +71,11 @@ function closeRoom(room) {
 }
 
 async function paintJob(room, job) {
-  const options = job.options ?? LEVELS[job.quality];
   const ids = job.images;
   for (let i = 0; i < job.count; i++) {
     if (room.game?.job !== job) break; // the game was stopped
     try {
-      // A fixed seed from the lab would paint the same picture again.
-      const picture = await paint(job.prompt, options.seed === undefined ? options : { ...options, seed: options.seed + i });
+      const picture = await paint(job.prompt, LEVELS[job.quality]);
       const id = randomBytes(16).toString('base64url');
       images.set(id, { ...picture, code: room.code });
       ids.push(id);
@@ -102,8 +99,12 @@ async function paintJob(room, job) {
 const ACTIONS = {
   ping: () => {}, // is the room still there?
   sit: (room, player, { team, master }) => room.sit(player, team, master),
-  set: (room, player, { key, value }) => room.set(key, value),
-  start: (room) => {
+  set: (room, player, { key, value }) => {
+    room.mayManage(player);
+    room.set(key, value);
+  },
+  start: (room, player) => {
+    room.mayManage(player);
     room.start();
     dropImages(room);
   },
@@ -118,31 +119,7 @@ const ACTIONS = {
     if (!room.local || !player.master) throw new GameError('Das geht nur beim Spielen an einem Rechner.');
     closeRoom(room);
   },
-  lab: (room, player, { options }) => {
-    if (options !== null) checkLab(room, options);
-    room.lab = options;
-  },
 };
-
-/** Debug rooms may paint without playing, with any options. */
-async function paintLab(room, { prompt, options }) {
-  checkLab(room, options);
-  if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 300) throw new GameError('Schreib erst einen Prompt.');
-  const start = Date.now();
-  try {
-    const { type, data } = await paint(prompt, options);
-    return { image: `data:${type};base64,${data.toString('base64')}`, ms: Date.now() - start };
-  } catch (error) {
-    console.error('lab painting failed:', error.message);
-    throw new GameError(`Malen ging nicht: ${error.message}`);
-  }
-}
-
-function checkLab(room, options) {
-  if (!room.debug) throw new GameError('Das geht nur im Debug-Modus.');
-  const invalid = invalidOption(options);
-  if (invalid) throw new GameError(`Ungültiger Wert für ${invalid}.`);
-}
 
 async function readJson(req) {
   let body = '';
@@ -201,15 +178,14 @@ async function handle(req, res) {
     return reply(res, 200, { code: room.code, token: room.join(name) });
   }
 
-  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act|lab)$/);
+  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act)$/);
   if (!match) return reply(res, 404, { error: 'Nicht gefunden.' });
   const room = rooms.get(match[1]);
   if (!room) return reply(res, 404, { error: 'Diesen Raum gibt es nicht (mehr).' });
   room.touched = Date.now();
 
   if (match[2] === 'join' && req.method === 'POST') {
-    const { name, puppet } = await readJson(req);
-    const token = room.join(name, puppet === true);
+    const token = room.join((await readJson(req)).name);
     broadcast(room);
     return reply(res, 200, { code: room.code, token });
   }
@@ -217,11 +193,6 @@ async function handle(req, res) {
     const player = room.players.get(url.searchParams.get('token'));
     if (!player) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
     return listen(req, res, room, player);
-  }
-  if (match[2] === 'lab' && req.method === 'POST') {
-    const { token, ...args } = await readJson(req);
-    if (!room.players.has(token)) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
-    return reply(res, 200, await paintLab(room, args));
   }
   if (match[2] === 'act' && req.method === 'POST') {
     const { token, type, ...args } = await readJson(req);

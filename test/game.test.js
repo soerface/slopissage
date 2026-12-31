@@ -131,15 +131,18 @@ test('rerolls hide the picture until it is shown', () => {
   assert.equal(g.room.game.history.length, 1);
 });
 
-test('settings of a running game can only be changed in debug rooms', () => {
+test('settings of a running game cannot be changed', () => {
   const g = started();
-  assert.throws(() => g.room.set('lang', 'en'), /Lobby/);
-  g.watcher.puppet = true;
-  g.room.lab = { size: 64 };
-  g.room.set('lang', 'en');
-  g.room.set('quality', 'good');
-  assert.ok(g.room.game.cards.every((c) => c.word === c.names.en));
-  assert.equal(g.room.lab, null);
+  for (const [key, value] of [['lang', 'en'], ['quality', 'good'], ['pictures', 4]]) {
+    assert.throws(() => g.room.set(key, value), /Lobby/);
+  }
+});
+
+test('settings only take known values', () => {
+  const room = new Room('TEST');
+  for (const [key, value] of [['quality', { size: 4096 }], ['pictures', 100], ['steps', 50], ['constructor', 1], ['mode', null]]) {
+    assert.throws(() => room.set(key, value), /gibt es nicht/);
+  }
 });
 
 test('on one computer the artists play for everyone, the other window only shows', () => {
@@ -147,7 +150,6 @@ test('on one computer the artists play for everyone, the other window only shows
   room.settings.rerolls = 0;
   const { artists, guessers } = room.makeLocal();
   const [artist, guesser] = [room.players.get(artists), room.players.get(guessers)];
-  assert.throws(() => room.join(''), /Namen/);
   room.start();
   for (let i = 0; i < 2; i++) {
     const turn = room.game.turn;
@@ -162,8 +164,9 @@ test('on one computer the artists play for everyone, the other window only shows
     room.reveal(artist, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
     assert.notEqual(room.game.turn, turn);
   }
-  const visitor = room.players.get(room.join('Besuch'));
-  assert.throws(() => room.sit(visitor, 'red', true), /einem Rechner/);
+  assert.throws(() => room.join('Besuch'), /einem Rechner/);
+  assert.throws(() => room.mayManage(guesser), /nur an/);
+  room.mayManage(artist);
 });
 
 test('on one computer the artists can stop a running game', () => {

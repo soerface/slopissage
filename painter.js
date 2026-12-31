@@ -15,67 +15,32 @@ export const LEVELS = {
   worst: { size: 384, steps: 1, cfg: 2 },
 };
 
-const SAMPLERS = ['euler', 'euler_a', 'heun', 'dpm2', 'dpm++2s_a', 'dpm++2m', 'dpm++2mv2', 'ipndm', 'ipndm_v', 'lcm',
-  'ddim_trailing', 'tcd', 'res_multistep', 'res_2s', 'er_sde', 'euler_cfg_pp', 'euler_a_cfg_pp', 'euler_ge'];
-const SCHEDULERS = ['discrete', 'karras', 'exponential', 'ays', 'gits', 'sgm_uniform', 'simple', 'smoothstep',
-  'kl_optimal', 'lcm', 'bong_tangent'];
-
-const number = (min, max, whole) => (v) => typeof v === 'number' && v >= min && v <= max && (!whole || Number.isInteger(v));
-const text = (v) => typeof v === 'string' && v.length <= 300;
-// 768 pixels need more than the 4 GB of the RTX 3050 Ti.
-const OPTIONS = {
-  size: (v) => number(64, 640, true)(v) && v % 64 === 0,
-  steps: number(1, 30, true),
-  cfg: number(0, 20),
-  sampler: (v) => SAMPLERS.includes(v),
-  scheduler: (v) => SCHEDULERS.includes(v),
-  clipSkip: number(1, 12, true),
-  eta: number(0, 5),
-  seed: number(0, 2 ** 31, true),
-  prefix: text,
-  suffix: text,
-  negative: text,
-};
-
-/** The name of the first invalid option, or null. All of them are optional. */
-export function invalidOption(options) {
-  if (!options || typeof options !== 'object' || Array.isArray(options)) return 'options';
-  return Object.keys(options).find((key) => !Object.hasOwn(OPTIONS, key) || !OPTIONS[key](options[key])) ?? null;
-}
-
 let queue = Promise.resolve();
 
 /** One picture at a time, since they all share one GPU. Resolves to { type, data }. */
-export function paint(prompt, options) {
-  const result = queue.then(() => (PAINTER === 'mock' ? scribble() : stableDiffusion(prompt, options)));
+export function paint(prompt, level) {
+  const result = queue.then(() => (PAINTER === 'mock' ? scribble() : stableDiffusion(prompt, level)));
   queue = result.catch(() => {});
   return result;
 }
 
 /** The request for the image server. */
-export function buildRequest(prompt, { size = 512, steps = 1, cfg = 1, sampler, scheduler, clipSkip, eta, seed = -1, prefix, suffix, negative }) {
-  // Tags in angle brackets are commands for sd-server, players must not get to use them.
-  const plain = [prefix, prompt, suffix].filter(Boolean).join(', ').replace(/[<>]/g, ' ');
-  const extra = eta === undefined ? '' : `<sd_cpp_extra_args>${JSON.stringify({ sample_params: { eta } })}</sd_cpp_extra_args>`;
+export function buildRequest(prompt, { size, steps, cfg }) {
   return {
-    prompt: plain + extra,
-    negative_prompt: (negative ?? '').replace(/[<>]/g, ' '),
+    prompt: prompt.replace(/[<>]/g, ' '), // tags are commands for sd-server, players must not get to use them
     width: size,
     height: size,
     steps,
     cfg_scale: cfg,
-    seed,
-    ...(sampler && { sampler_name: sampler }),
-    ...(scheduler && { scheduler }),
-    ...(clipSkip && { clip_skip: clipSkip }),
+    seed: -1,
   };
 }
 
-async function stableDiffusion(prompt, options) {
+async function stableDiffusion(prompt, level) {
   const res = await fetch(`${SD_URL}/sdapi/v1/txt2img`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(buildRequest(prompt, options)),
+    body: JSON.stringify(buildRequest(prompt, level)),
     signal: AbortSignal.timeout(TIMEOUT),
   });
   if (!res.ok) throw new Error(`image server: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
