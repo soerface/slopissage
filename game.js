@@ -356,7 +356,9 @@ export class Room {
       turn: g.turn,
       winner: g.winner,
       reason: g.reason,
-      painting: g.job && { done: g.job.done, count: g.job.count },
+      painting: g.job
+        ? { done: g.job.done, count: g.job.count }
+        : this.phase === 'review' ? { done: g.clue.images.length, count: g.clue.images.length } : null,
       left: { red: this.left('red'), blue: this.left('blue') },
       cards: g.cards.map((c) => ({
         word: c.word,

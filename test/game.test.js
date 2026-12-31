@@ -173,6 +173,9 @@ test('only the chosen one of several pictures gets out', () => {
   g.room.painted(job, ['first', 'second']);
   assert.equal(g.room.phase, 'review');
   assert.deepEqual(g.room.view(g.master()).game.clue.images, ['first', 'second']);
+  const waiting = g.room.view(g.guesser());
+  assert.deepEqual(waiting.game.painting, { done: 2, count: 2 });
+  assert.ok(!/first|second/.test(JSON.stringify(waiting)));
   assert.throws(() => g.room.reroll(g.master()), /nicht noch einmal/);
   g.room.show(g.master(), 1);
   const json = JSON.stringify(g.room.view(g.guesser()));

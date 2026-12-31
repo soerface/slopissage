@@ -188,6 +188,15 @@ function screenLobby() {
 const chips = (guesses) => guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('');
 const wordCount = (n) => plural(n, 'Wort', 'Wörter');
 
+/** One cell per picture: a spinner until it is painted, then a covered picture. */
+function progressGrid({ done, count }) {
+  const cells = Array.from({ length: count }, (_, i) => {
+    if (i >= done) return `<div class="blank painting ${i > done ? 'queued' : ''}"><i></i></div>`;
+    return `<div class="covered ${i === done - 1 ? 'new' : ''}">?</div>`;
+  });
+  return `<div class="progress" data-count="${count}">${cells.join('')}</div>`;
+}
+
 function screenStage() {
   const { game, phase } = state;
   const team = TEAM[game.turn];
@@ -195,6 +204,8 @@ function screenStage() {
   let art;
   if (phase === 'guess') {
     art = `<img src="/img/${game.clue.image}" alt="Der gemalte Hinweis">`;
+  } else if (game.painting?.count > 1) {
+    art = progressGrid(game.painting);
   } else if (past.length) {
     const c = past[slide % past.length];
     art = `<img src="/img/${c.image}" alt="Früherer Hinweis">
@@ -213,10 +224,11 @@ function screenStage() {
     label = `<h2 class="${game.winner}">Team ${TEAM[game.winner]} gewinnt</h2>
       <p>${game.reason === 'black' ? `Team ${TEAM[game.winner === 'red' ? 'blue' : 'red']} hat die schwarze Karte erwischt.` : 'Alle Wörter gefunden.'}</p>`;
   } else {
+    const { done, count } = game.painting ?? {};
     const doing = {
       clue: 'Der Slopkünstler denkt sich einen Prompt aus.',
-      painting: `Die KI malt${game.painting?.count > 1 ? ` Bild ${game.painting.done + 1} von ${game.painting.count}` : ''} …`,
-      review: 'Der Slopkünstler begutachtet das Ergebnis.',
+      painting: count > 1 ? `Die KI malt: ${done} von ${count} Bildern fertig.` : 'Die KI malt …',
+      review: count > 1 ? 'Alle Bilder sind fertig. Der Slopkünstler sucht eins aus.' : 'Der Slopkünstler begutachtet das Ergebnis.',
     }[phase];
     label = `<h2 class="${game.turn}">Team ${team} ist dran</h2><p>${doing}</p>`;
   }

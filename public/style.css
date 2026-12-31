@@ -325,6 +325,16 @@ dialog::backdrop { background: #000c; }
 [data-side=raten] .art { position: relative; cursor: default; }
 [data-side=raten] .art img, [data-side=raten] .art .blank { animation: appear .8s ease-out; }
 @keyframes appear { from { opacity: 0; } }
+.progress { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1vmin; background: #6b4c14; }
+.progress > * { min-width: 0; min-height: 0; aspect-ratio: auto; animation: none !important; }
+.progress .painting i { width: 11vmin; height: 11vmin; margin: 0; }
+.progress .queued i { opacity: .3; }
+.covered {
+  display: grid; place-content: center; color: var(--gold); font: 700 18vmin/1 var(--serif);
+  background: repeating-linear-gradient(45deg, var(--wall) 0 2vmin, var(--wall-dark) 2vmin 4vmin);
+}
+.progress .covered.new { animation: cover .6s ease-out !important; }
+@keyframes cover { from { transform: perspective(900px) rotateY(90deg); } }
 .caption {
   position: absolute; inset: auto 0 0; padding: .6em .7em; display: flex; flex-wrap: wrap; gap: .3em; align-items: center;
   background: #17150fd9; color: #fff;
