@@ -34,6 +34,7 @@ export const QUIPS = [
 
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
+const MAX_SAVED = 30;
 
 const other = (team) => (team === 'red' ? 'blue' : 'red');
 const newId = () => randomBytes(12).toString('base64url');
@@ -201,9 +202,10 @@ export class Room {
         revealed: false,
         marks: new Set(),
       })),
-      clue: null, // { team, prompt, number, images, image (the chosen one), guesses, rerollsLeft }
-      job: null,
+      clue: null, // of the team that has the turn, see newClue
+      next: null, // the clue that the other team's Slopkünstler prepares meanwhile
       history: [],
+      saved: new Map(), // image -> { team, prompt }, shown to everyone at the end
       winner: null,
       reason: null,
     };
@@ -249,71 +251,176 @@ export class Room {
 
   // --- the clue ---
 
+  /**
+   * The team that a Slopkünstler works for. On one computer both share a window, which says it.
+   * Whoever doesn't have the turn may prepare the next clue. Against the critic there is no other team.
+   */
+  artistTeam(player, team) {
+    if (!player.master) throw new GameError(player.shared ? 'Dieses Fenster zeigt das Spiel nur an.' : 'Das darf nur der Slopkünstler.');
+    if (!this.game || this.phase === 'over') throw new GameError('Das geht gerade nicht.');
+    const own = player.shared ? (team ?? this.game.turn) : player.team;
+    if (!['red', 'blue'].includes(own) || (this.duo && own !== 'red')) throw new GameError('Dieses Team gibt es nicht.');
+    return own;
+  }
+
+  /** The clue a team is working on, if it is at that point: 'clue', 'painting' or 'review'. */
+  clueAt(team, step) {
+    const active = team === this.game.turn;
+    const clue = active ? this.game.clue : this.game.next;
+    if ((active ? this.phase : this.stepOf(clue)) !== step) throw new GameError('Das geht gerade nicht.');
+    return clue;
+  }
+
+  stepOf(clue) {
+    if (clue?.job) return 'painting';
+    return clue?.images.length && !clue.again ? 'review' : 'clue';
+  }
+
   /** Starts painting and returns the job; the caller paints and calls `painted` or `paintFailed`. */
-  prompt(player, prompt, number) {
-    this.need(player, 'clue', true);
+  prompt(player, prompt, number, forTeam) {
+    const team = this.artistTeam(player, forTeam);
+    const before = this.clueAt(team, 'clue');
     const text = String(prompt ?? '').replace(/\s+/g, ' ').trim();
     if (!text) throw new GameError('Schreib erst einen Prompt.');
     if (text.length > MAX_PROMPT) throw new GameError('Höchstens {max} Zeichen.', { max: MAX_PROMPT });
     if (number === null || number === undefined) throw new GameError('Wähle noch die Anzahl der Wörter.');
-    if (!(Number.isInteger(number) && number >= 1 && number <= 9)) {
-      throw new GameError('Die Anzahl muss zwischen 1 und 9 liegen.');
-    }
+    this.checkNumber(number);
     const open = this.settings.openWords ? [] : this.game.cards.filter((c) => !c.revealed);
     for (const card of open) {
       if (findForbidden(text, [card.word, ...card.forbidden])) {
         throw new GameError('„{word}“ liegt noch aus und darf nicht im Prompt stehen.', { word: card.word });
       }
     }
-    const g = this.game;
-    const rerollsLeft = g.clue ? g.clue.rerollsLeft : this.settings.rerolls;
-    g.clue = { team: g.turn, prompt: text, number, images: [], image: null, guesses: [], rerollsLeft };
-    return this.paint();
+    const active = team === this.game.turn;
+    const clue = {
+      team,
+      prompt: text,
+      number,
+      images: [],
+      image: null, // the one that is shown
+      guesses: [],
+      rerollsLeft: before ? before.rerollsLeft : this.settings.rerolls,
+      again: false, // prompting anew
+      ready: null, // index of the picture to show as soon as the team has the turn
+      wordsLeft: active ? null : this.left(team), // to notice whether a prepared clue still fits
+      job: { id: newId(), team, prompt: text, quality: this.settings.quality, count: this.settings.pictures, images: [] },
+    };
+    if (active) {
+      this.game.clue = clue;
+      this.phase = 'painting';
+    } else {
+      this.game.next = clue;
+    }
+    return clue.job;
   }
 
-  paint() {
-    this.phase = 'painting';
-    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, count: this.settings.pictures, images: [] };
-    return this.game.job;
+  checkNumber(number) {
+    if (!(Number.isInteger(number) && number >= 1 && number <= 9)) {
+      throw new GameError('Die Anzahl muss zwischen 1 und 9 liegen.');
+    }
+  }
+
+  /** Has the other team uncovered own words since this clue was prepared? */
+  outdated(clue) {
+    return clue.wordsLeft !== null && clue.wordsLeft !== this.left(clue.team);
+  }
+
+  clueOf(job) {
+    if (!this.game || this.phase === 'over') return null;
+    return [this.game.clue, this.game.next].find((clue) => clue?.job === job) ?? null;
+  }
+
+  wants(job) {
+    return this.clueOf(job) !== null;
   }
 
   /** False if the game has moved on without this picture. */
   painted(job, images) {
-    if (this.game?.job !== job) return false;
-    this.game.job = null;
-    this.game.clue.images = images;
-    this.phase = 'review';
-    if (images.length === 1 && !this.game.clue.rerollsLeft) this.publish(images[0]);
+    const clue = this.clueOf(job);
+    if (!clue) return false;
+    clue.job = null;
+    clue.images = images;
+    if (images.length === 1 && !clue.rerollsLeft) clue.ready = 0; // nothing to decide
+    if (clue === this.game.clue) this.present(clue);
     return true;
+  }
+
+  /** Shows the picture if that is decided already, or else lets the Slopkünstler decide. */
+  present(clue) {
+    if (clue.ready !== null && !this.outdated(clue)) this.publish(clue, clue.images[clue.ready]);
+    else this.phase = 'review';
   }
 
   paintFailed(job) {
-    if (this.game?.job !== job) return false;
-    this.game.job = null;
-    this.phase = 'clue';
+    const clue = this.clueOf(job);
+    if (!clue) return false;
+    clue.job = null;
+    if (clue === this.game.clue) this.phase = 'clue';
     return true;
   }
 
-  reroll(player) {
-    this.need(player, 'review', true);
-    if (!this.game.clue.rerollsLeft) throw new GameError('Du darfst nicht noch einmal prompten.');
-    this.game.clue.rerollsLeft--;
+  reroll(player, forTeam) {
+    const team = this.artistTeam(player, forTeam);
+    const clue = this.clueAt(team, 'review');
+    // Free if the other team has made the clue useless.
+    if (!this.outdated(clue)) {
+      if (!clue.rerollsLeft) throw new GameError('Du darfst nicht noch einmal prompten.');
+      clue.rerollsLeft--;
+    }
     // The clue stays, so that the prompt can be changed.
+    clue.again = true;
+    clue.ready = null;
+    if (clue !== this.game.clue) return;
     if (this.duo) this.callCritic(1);
     else this.phase = 'clue';
   }
 
-  show(player, index) {
-    this.need(player, 'review', true);
-    const image = Number.isInteger(index) ? this.game.clue.images[index] : null;
+  /** Shows a picture, or decides on it for later. `number` corrects a prepared clue that is outdated. */
+  show(player, index, forTeam, number) {
+    const team = this.artistTeam(player, forTeam);
+    const clue = this.clueAt(team, 'review');
+    if (clue !== this.game.clue && index === null) {
+      clue.ready = null;
+      return;
+    }
+    const image = Number.isInteger(index) ? clue.images[index] : null;
     if (!image) throw new GameError('Wähle erst ein Bild aus.');
-    this.publish(image);
+    if (clue !== this.game.clue) {
+      clue.ready = index;
+      return;
+    }
+    if (this.outdated(clue) && number !== undefined && number !== null) {
+      this.checkNumber(number);
+      clue.number = number;
+    }
+    this.publish(clue, image);
   }
 
-  publish(image) {
-    this.game.clue.image = image;
-    this.game.history.push(this.game.clue);
+  publish(clue, image) {
+    clue.image = image;
+    this.game.history.push(clue);
     this.phase = 'guess';
+  }
+
+  // --- pictures to remember ---
+
+  /** Keeps a picture for the end of the game, or no longer. */
+  save(player, image) {
+    this.artistTeam(player);
+    const { saved, clue, next, history } = this.game;
+    if (saved.delete(image)) return;
+    const source = [clue, next, ...history].find((c) => c && [c.image, ...c.images, ...(c.job?.images ?? [])].includes(image));
+    if (!source) throw new GameError('Das Bild gibt es nicht mehr.');
+    if (saved.size >= MAX_SAVED) throw new GameError('Mehr als {max} Bilder könnt ihr nicht merken.', { max: MAX_SAVED });
+    saved.set(image, { team: source.team, prompt: source.prompt });
+  }
+
+  /** All pictures that may still be shown to somebody. */
+  imagesInUse() {
+    if (!this.game) return new Set();
+    const { saved, clue, next, history } = this.game;
+    const current = [clue, next].flatMap((c) => (!c ? [] : c.image ? [c.image] : [...c.images, ...(c.job?.images ?? [])]));
+    return new Set([...saved.keys(), ...history.map((c) => c.image), ...current]);
   }
 
   // --- guessing ---
@@ -364,7 +471,16 @@ export class Room {
     } else {
       g.turn = other(g.turn);
       this.phase = 'clue';
+      if (g.next) this.takeOn(g.next);
     }
+  }
+
+  /** Goes on with the clue that was prepared while the other team had the turn. */
+  takeOn(clue) {
+    this.game.clue = clue;
+    this.game.next = null;
+    this.phase = this.stepOf(clue);
+    if (this.phase === 'review') this.present(clue);
   }
 
   // --- the critic ---
@@ -395,6 +511,7 @@ export class Room {
   end(winner, reason) {
     this.game.winner = winner;
     this.game.reason = reason;
+    this.game.next = null;
     this.game.cards.forEach((c) => c.marks.clear());
     if (this.game.duo) this.results.push({ won: winner === 'red', left: this.left('blue'), critic: this.settings.critic });
     this.phase = 'over';
@@ -424,6 +541,21 @@ export class Room {
 
   // --- what one player gets to see ---
 
+  artistView(clue) {
+    return {
+      team: clue.team,
+      step: this.stepOf(clue),
+      prompt: clue.prompt,
+      number: clue.number,
+      image: clue.image,
+      images: clue.job?.images ?? clue.images, // while painting: those done so far
+      count: clue.job?.count ?? clue.images.length,
+      ready: clue.ready,
+      outdated: this.outdated(clue),
+      rerollsLeft: clue.rerollsLeft,
+    };
+  }
+
   view(player) {
     const g = this.game;
     const people = [...this.players.values()];
@@ -444,15 +576,14 @@ export class Room {
 
     const over = this.phase === 'over';
     const names = new Map(people.map((p) => [p.id, p.name]));
-    const ownClue = player.master && team === g.clue?.team;
     const published = this.phase === 'guess' || over;
     view.game = {
       turn: g.turn,
       winner: g.winner,
       reason: g.reason,
       critic: g.duo ? { ...g.critic, next: this.criticCount() } : null,
-      painting: g.job
-        ? { done: g.job.images.length, count: g.job.count }
+      painting: g.clue?.job
+        ? { done: g.clue.job.images.length, count: g.clue.job.count }
         : this.phase === 'review' ? { done: g.clue.images.length, count: g.clue.images.length } : null,
       left: { red: this.left('red'), blue: this.left('blue') },
       cards: g.cards.map((c) => ({
@@ -462,23 +593,26 @@ export class Room {
         marks: [...c.marks].map((id) => names.get(id)).filter(Boolean),
         marked: player.shared ? c.marks.size > 0 : c.marks.has(player.id),
       })),
-      clue: g.clue && (published || ownClue)
-        ? {
-            image: g.clue.image,
-            images: ownClue ? (g.job?.images ?? g.clue.images) : null, // while painting: those done so far
-            number: g.clue.number,
-            guessesLeft: this.guessesLeft(),
-            guessed: g.clue.guesses.length,
-            prompt: ownClue || over ? g.clue.prompt : null,
-            rerollsLeft: ownClue ? g.clue.rerollsLeft : null,
-          }
-        : null,
+      // The Slopkünstler see what the other one does, everyone else only what is shown to them.
+      clue: g.clue && player.master
+        ? { ...this.artistView(g.clue), guessesLeft: this.guessesLeft(), guessed: g.clue.guesses.length }
+        : g.clue && published
+          ? {
+              image: g.clue.image,
+              number: g.clue.number,
+              guessesLeft: this.guessesLeft(),
+              guessed: g.clue.guesses.length,
+              prompt: over ? g.clue.prompt : null,
+            }
+          : null,
+      next: g.next && player.master ? this.artistView(g.next) : null,
+      saved: over || player.master ? [...g.saved].map(([image, { team, prompt }]) => ({ image, team, prompt })) : [],
       history: g.history.map((c) => ({
         team: c.team,
         image: c.image,
         number: c.number,
         guesses: c.guesses,
-        prompt: over || (player.master && (player.shared || team === c.team)) ? c.prompt : null,
+        prompt: over || player.master ? c.prompt : null,
       })),
     };
     return view;

@@ -62,7 +62,11 @@ let side = null;
 let state = null;
 let session = null; // { code, token }
 let stream = null;
-let number = null; // chosen anew for every prompt
+// What a Slopkünstler is working on: the clue of their team, also while the other one has the turn.
+let work = null; // { team, clue, step, active }
+let workKey = ''; // the next three are for one clue only
+let number = null;
+let draft = null; // the prompt as far as it is typed
 let chosen = null; // which of several pictures to show
 let busy = false;
 
@@ -301,9 +305,12 @@ function progressGrid({ done, count }) {
   return `<div class="progress" data-count="${count}">${cells.join('')}</div>`;
 }
 
+/** At the end also the saved pictures that nobody has seen yet, before all others. */
+const unseen = () => (state.phase === 'over' ? state.game.saved.filter((s) => !state.game.history.some((c) => c.image === s.image)) : []);
+
 function screenStage() {
   const { game, phase } = state;
-  const past = [...game.history].reverse();
+  const past = [...unseen(), ...[...game.history].reverse()];
   let art;
   if (phase === 'guess') {
     art = `<img src="/img/${game.clue.image}" alt="${t('Der gemalte Hinweis')}">`;
@@ -314,7 +321,7 @@ function screenStage() {
   } else if (past.length) {
     const c = past[slide % past.length];
     art = `<img src="/img/${c.image}" alt="${t('Früherer Hinweis')}">
-      <div class="caption"><b class="chip ${c.team}">${clueTitle(c)}</b> ${chips(c.guesses)}
+      <div class="caption"><b class="chip ${c.team}">${c.guesses ? clueTitle(c) : t('Nie gezeigt')}</b> ${chips(c.guesses ?? [])}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</div>`;
   } else if (phase === 'painting') {
     art = '<div class="blank painting"><i></i></div>'; } else { art = `<div class="blank"><strong>${t('Hier hängt gleich Kunst')}</strong><span>${t('Oder etwas in der Art.')}</span></div>`;
@@ -344,10 +351,10 @@ function screenStage() {
 
 function screenStrip() {
   const { game, phase } = state;
-  const past = game.history.slice(0, phase === 'guess' ? -1 : undefined).reverse();
+  const past = [...unseen(), ...game.history.slice(0, phase === 'guess' ? -1 : undefined).reverse()];
   if (!past.length) return '';
   return `<ul>${past.map((c) => `<li class="${c.team}"><img src="/img/${c.image}" alt="">
-    <div><b>${clueTitle(c)}</b><p>${chips(c.guesses)}</p></div></li>`).join('')}</ul>`;
+    <div><b>${c.guesses ? clueTitle(c) : t('Nie gezeigt')}</b><p>${chips(c.guesses ?? [])}</p></div></li>`).join('')}</ul>`;
 }
 
 /** Lets the strip wander if it is longer than the screen is wide. */
@@ -380,8 +387,16 @@ function toast(text) {
 function put(selector, html) {
   const element = $(selector);
   if (element.lastHtml === html) return;
+  const typing = element.contains(document.activeElement) && document.activeElement.id ? document.activeElement : null;
+  const { id, selectionStart, selectionEnd } = typing ?? {};
   element.innerHTML = html;
   element.lastHtml = html;
+  if (!typing) return;
+  $(`#${id}`)?.focus({ preventScroll: true });
+  if (id === 'prompt' && $('#prompt')) {
+    $('#prompt').value = typing.value;
+    $('#prompt').setSelectionRange(selectionStart, selectionEnd);
+  }
 }
 
 let page; // what is being shown
@@ -391,15 +406,17 @@ function render(before) {
   document.body.dataset.screen = screen;
   document.body.dataset.side = side ?? '';
   document.body.dataset.turn = (state?.phase === 'over' ? state.game.winner : state?.game?.turn) ?? '';
-  if (!['clue', 'painting', 'review'].includes(state?.phase)) number = null;
-  if (state?.phase !== 'review') chosen = null;
+  findWork();
   put('#top', state ? topBar() : '');
   if (state && side === 'raten') return renderScreen(before);
   if (screen === 'home') put('#main', home());
   if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
   if (screen === 'play') {
-    put('#main', `<section id="stage"></section><section id="board"></section><section id="options" aria-label="${t('Einstellungen')}"></section><section id="below"></section>`);
-    put('#stage', stage());
+    put('#main', `<section id="stage"><div id="now"></div><div id="work"></div><div id="other"></div></section><section id="board"></section><section id="options" aria-label="${t('Einstellungen')}"></section><section id="below"></section>`);
+    put('#now', now());
+    put('#work', work ? workspace() : '');
+    put('#other', otherArtist());
+    if (draft !== null && $('#prompt') && $('#prompt').value !== draft) $('#prompt').value = draft;
     showNumbers();
     showChosen();
     put('#options', state.local ? '' : settingsBar());
@@ -514,6 +531,7 @@ function home() {
           <li>${t('Das Team sieht nur das Bild und die Anzahl, nicht den Prompt, und deckt nacheinander Karten auf. Eine muss es sein, höchstens eine mehr als die Anzahl.')}</li>
           <li>${t('Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.')}</li>
         </ol>
+        <p>${t('Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Stern Bilder fürs Ende merken, auch solche, die nie gezeigt werden.')}</p>
         <h3>${t('Das Ende')}</h3>
         <p>${t('Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort. Danach werden alle Prompts verraten.')}</p>
         <h3>${t('Zu zweit')}</h3>
@@ -591,44 +609,163 @@ function lobby() {
     </div>`;
 }
 
-function picture(clue) {
-  return `<div class="frame"><button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}"><img src="/img/${clue.image}" alt="${t('Der gemalte Hinweis')}"></button></div>`;
+/** A picture to enlarge, or to choose if it has a `pick`. The Slopkünstler can save it for the end. */
+function pic(id, label, pick) {
+  const image = `<img src="/img/${id}" alt="${label}">`;
+  const button = pick === undefined
+    ? `<button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}">${image}</button>`
+    : `<button class="art" data-do="choose" data-pick="${pick}">${image}</button>`;
+  if (!state.you.master || state.phase === 'over') return `<div class="pic">${button}</div>`;
+  const saved = state.game.saved.some((s) => s.image === id);
+  const title = saved ? t('Nicht mehr merken') : t('Fürs Ende merken');
+  return `<div class="pic">${button}<button class="star" data-do="save" data-image="${id}" aria-pressed="${saved}" aria-label="${title}" title="${title}">${saved ? '★' : '☆'}</button></div>`;
 }
 
-function promptForm(clue) {
+const picture = (id) => `<div class="frame">${pic(id, t('Der gemalte Hinweis'))}</div>`;
+const thumbs = (images, ready = null) => (images.length
+  ? `<div class="thumbs">${images.map((id, i) => pic(id, t('Bild {n}', { n: i + 1 })).replace('class="pic"', `class="pic ${i === ready ? 'ready-pic' : ''}"`)).join('')}</div>` : '');
+
+const enemy = (team) => (team === 'red' ? 'blue' : 'red');
+
+/** Finds out what this window works on. Typed text and choices are kept until the clue is shown. */
+function findWork() {
+  const { game, phase, you, duo } = state ?? {};
+  work = null;
+  if (!game || !you.master || side === 'raten' || ['over', 'critic'].includes(phase)) return;
+  const active = ['clue', 'painting', 'review'].includes(phase);
+  if (you.team === game.turn && active) work = { team: you.team, clue: game.clue, step: phase, active: true };
+  else if (!duo && (you.shared || you.team !== game.turn)) {
+    // On one computer there is only one keyboard, so the other one starts when the first is done.
+    if (you.shared && active) return;
+    work = { team: you.shared ? enemy(game.turn) : you.team, clue: game.next, step: game.next?.step ?? 'clue', active: false };
+  } else return;
+
+  const key = [state.code, game.cards[0].word, work.team, game.history.filter((c) => c.team === work.team).length].join();
+  if (key !== workKey) {
+    workKey = key;
+    number = draft = chosen = null;
+  }
+  if (work.step !== 'clue') draft = null; // it has been sent
+  if (work.step !== 'review') chosen = null;
+  if (work.clue?.outdated) number ??= work.clue.number;
+}
+
+function workspace() {
+  const { clue, step } = work;
+  if (step === 'clue') return promptForm();
+  if (step === 'review') return review();
+  if (clue.count === 1) {
+    return `<div class="frame"><div class="blank painting"><i></i><strong>${t('Die KI malt')}</strong><span>${t('Erwartet nicht zu viel.')}</span></div></div>`;
+  }
+  const done = clue.images.length;
+  const cells = Array.from({ length: clue.count }, (_, i) => (clue.images[i] ? pic(clue.images[i], t('Bild {n}', { n: i + 1 })) : unpainted(i, done)));
+  return `<div class="frame"><div class="picks">${cells.join('')}</div></div>
+    <div class="plaque"><h2>${t('Die KI malt')}</h2><p>${t('{done} von {count} Bildern fertig. Gleich kannst du eins aussuchen.', { done, count: clue.count })}</p></div>`;
+}
+
+const numbers = () => `<div class="numbers" role="group" aria-labelledby="numlabel">${NUMBERS
+  .map((n) => `<button type="button" data-do="number" data-n="${n}">${n}</button>`).join('')}</div>`;
+
+function review() {
+  const { clue, team, active } = work;
+  const several = clue.images.length > 1;
+  const pictures = several
+    ? `<div class="frame"><div class="picks" role="group" aria-label="${t('Bilder zur Auswahl')}">${clue.images
+        .map((id, i) => pic(id, t('Bild {n}', { n: i + 1 }), i)).join('')}</div></div>`
+    : picture(clue.images[0]);
+  const decided = !active && clue.ready !== null;
+  const again = clue.outdated
+    ? `<button data-do="reroll">${t('Kostenlos neu prompten')}</button>`
+    : clue.rerollsLeft ? `<button data-do="reroll">${t('Neu prompten (noch {n}-mal)', { n: clue.rerollsLeft })}</button>${state.duo ? `<p class="hint">${t('Dafür deckt die Kritikerin sofort eine Karte auf.')}</p>` : ''}` : '';
+  return `${pictures}
+    <div class="plaque prompt ${team}">
+      ${clue.outdated ? `<h2>${t('Passt das noch?')}</h2><p>${t('Inzwischen sind Wörter von euch aufgedeckt worden.')}</p>` : ''}
+      ${clue.outdated && active ? `<span id="numlabel">${t('Wie viele Wörter meinst du?')}</span>${numbers()}`
+        : `<p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')}</p>`}
+      ${several ? `<p>${state.duo ? t('Welches Bild willst du zeigen?') : t('Welches Bild soll dein Team sehen?')}</p>` : ''}
+      ${decided ? `<p class="ready">${t('✓ Wird gezeigt, sobald ihr dran seid')}</p><button data-do="undecide">${t('Doch noch überlegen')}</button>`
+        : `<button class="main" data-do="show">${!active ? t('Zeigen, sobald wir dran sind') : several ? t('Dieses zeigen') : t('So zeigen')}</button>`}
+      ${again}
+      <p class="hint">${t('Prompt: {prompt}', { prompt: esc(clue.prompt) })}</p></div>`;
+}
+
+/** In short, what goes on while this window works on something else. */
+function meanwhile() {
+  const { game, phase, you } = state;
+  const { clue } = game;
+  const guess = phase === 'guess';
+  const doing = {
+    clue: () => t('{name} denkt sich einen Prompt aus.', { name: masterName() }),
+    painting: () => t('Die KI malt: {done} von {count} Bildern fertig.', { done: clue.images.length, count: clue.count }),
+    review: () => t('{name} sucht ein Bild aus.', { name: masterName() }),
+    guess: () => `<b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')}, ${guessesLeft()}`,
+  }[phase]();
+  return `<div class="plaque meanwhile ${guess ? 'single' : ''}">
+    ${guess ? pic(clue.image, t('Der gemalte Hinweis')) : ''}
+    <div><h2 class="turn ${game.turn}">${guess ? guessTitle() : turnTitle()}</h2>
+      <p>${doing}</p>
+      ${clue && phase !== 'clue' ? `<p class="hint">${t('Prompt: {prompt}', { prompt: esc(clue.prompt) })}</p>` : ''}
+      ${guess && you.shared ? `<p class="hint">${t('Klickt hier an, was euer Team ruft, und deckt es auf.')}</p>${passButton()}` : ''}</div>
+    ${!guess && clue && phase !== 'clue' ? thumbs(clue.images) : ''}</div>`;
+}
+
+/** What the other Slopkünstler prepares, for the one whose team has the turn. */
+function otherArtist() {
+  const { game, you, phase } = state;
+  const { next } = game;
+  if (!next || you.shared || next.team === you.team || phase === 'over') return '';
+  const doing = {
+    clue: () => t('Es gibt gleich einen neuen Prompt.'),
+    painting: () => t('Die KI malt: {done} von {count} Bildern fertig.', { done: next.images.length, count: next.count }),
+    review: () => (next.ready === null ? t('Das Bild wird noch ausgesucht.') : t('Das Bild steht fest.')),
+  }[next.step]();
+  return `<div class="plaque meanwhile"><div><h2 class="turn ${next.team}">${t('Team {team} bereitet vor', { team: t(TEAM[next.team]) })}</h2>
+    <p>${doing}</p><p class="hint">${t('Prompt: {prompt}', { prompt: esc(next.prompt) })}</p></div>${next.step === 'clue' ? '' : thumbs(next.images, next.ready)}</div>`;
+}
+
+function promptForm() {
   const { game, you } = state;
-  const words = game.cards.filter((c) => c.kind === you.team && !c.revealed);
+  const { clue, team, active } = work;
+  const words = game.cards.filter((c) => c.kind === team && !c.revealed);
   return `
-    <form class="plaque prompt ${you.team}" data-form="prompt">
-      <h2>${you.shared && !state.duo ? t('Team {team} promptet', { team: t(TEAM[you.team]) }) : t(you.team === 'red' ? t('Deine Wörter sind rot') : t('Deine Wörter sind blau'))}</h2>
-      <p class="own">${words.map((c) => `<span class="chip ${you.team}">${esc(c.word)}</span>`).join(' ')}</p>
+    <form class="plaque prompt ${team}" data-form="prompt">
+      <h2>${you.shared && !state.duo ? t(active ? 'Team {team} promptet' : 'Team {team} arbeitet vor', { team: t(TEAM[team]) }) : t(team === 'red' ? t('Deine Wörter sind rot') : t('Deine Wörter sind blau'))}</h2>
+      <p class="own">${words.map((c) => `<span class="chip ${team}">${esc(c.word)}</span>`).join(' ')}</p>
+      ${active ? '' : `<p class="hint">${t('Ihr seid noch nicht dran, aber du kannst schon vorarbeiten.')}</p>`}
       ${state.duo ? `<p class="hint">${game.critic.words?.length ? `${t('Die Kritikerin hat zuletzt aufgedeckt: {words}.', { words: game.critic.words.map(esc).join(', ') })} ` : ''}${t('Nach diesem Zug deckt sie {cards} auf, {left} hat sie noch.', { cards: plural(game.critic.next, t('Karte'), t('Karten')), left: game.left.blue })}</p>` : ''}
       <label for="prompt">${t('Was soll die KI malen?')}</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
       <p class="hint">${t('Englisch versteht sie besser.')} ${state.settings.openWords ? '' : t('Offene Wörter vom Tisch sind verboten.')}</p>
       <span id="numlabel">${t('Wie viele Wörter meinst du?')}</span>
-      <div class="numbers" role="group" aria-labelledby="numlabel">${NUMBERS
-        .map((n) => `<button type="button" data-do="number" data-n="${n}">${n}</button>`).join('')}</div>
+      ${numbers()}
       <button class="main">${t('Malen lassen')}</button>
     </form>`;
 }
 
 const empty = (title, text) => `<div class="frame"><div class="blank"><strong>${title}</strong><span>${text}</span></div></div>`;
 
-function stage() {
+const guessesLeft = () => t('noch {guesses}', { guesses: plural(state.game.clue.guessesLeft, t('Versuch'), t('Versuche')) });
+const passButton = () => `<button data-do="pass" ${state.game.clue.guessed ? '' : 'disabled'}>${t('Zug beenden')}</button>`;
+
+/** Who writes the prompts for the team that has the turn. */
+function masterName() {
+  const { game, players, local, duo } = state;
+  if (local) return duo ? t('Der Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[game.turn]) });
+  return esc(players.find((p) => p.team === game.turn && p.master)?.name ?? t('Der Slopkünstler'));
+}
+
+function now() {
   const { game, phase, you, players } = state;
   const { clue } = game;
-  const myTurn = you.team === game.turn;
   const master = players.find((p) => p.team === game.turn && p.master);
-  const masterName = state.local ? (state.duo ? t('Der Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[game.turn]) })) : esc(master?.name ?? t('Der Slopkünstler'));
-  const takeOver = !state.local && !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
-    ? `<div class="plaque"><p>${t('{name} ist gerade weg.', { name: masterName })}</p><button data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
+  const takeOver = !state.local && !you.master && you.team !== enemy(game.turn) && (!master || !master.online)
+    ? `<div class="plaque"><p>${t('{name} ist gerade weg.', { name: masterName() })}</p><button data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
 
   if (phase === 'over') {
     const [title, why] = outcome();
     const swap = state.duo && !state.local && players.filter((p) => p.team === 'red').length === 2;
     const critic = state.duo && game.winner === 'blue' ? `<div class="frame"><div class="art still">${criticArt()}</div></div>` : '';
-    return `${critic || (clue?.image ? picture(clue) : '')}
+    return `${critic || (clue?.image ? picture(clue.image) : '')}
       <div class="plaque result ${game.winner}"><h2>${title}</h2><p>${why}</p>
       ${state.duo ? `<p class="hint">${record()}</p>` : ''}
       ${state.duo && state.local ? `<p>${t('Tauscht jetzt die Plätze.')}</p>` : ''}
@@ -638,44 +775,23 @@ function stage() {
     return `<div class="frame"><div class="art still">${criticArt()}</div></div>
       <div class="plaque"><h2>${t('Die Kritikerin ist dran')}</h2><p class="quip">${t('„{quip}“', { quip: esc(t(game.critic.quip)) })}</p><p>${criticText()}</p></div>`;
   }
-  if (phase === 'clue') {
-    if (myTurn && you.master) return promptForm(clue);
-    return empty(turnTitle(), t('{name} denkt sich einen Prompt aus.', { name: masterName })) + takeOver;
-  }
-  if (phase === 'painting' && clue && game.painting.count > 1) {
-    const { done, count } = game.painting;
-    const cells = Array.from({ length: count }, (_, i) => clue.images[i]
-      ? `<button class="art" data-do="zoom" aria-label="${t('Bild {n} vergrößern', { n: i + 1 })}"><img src="/img/${clue.images[i]}" alt="${t('Bild {n}', { n: i + 1 })}"></button>`
-      : unpainted(i, done));
-    return `<div class="frame"><div class="picks">${cells.join('')}</div></div>
-      <div class="plaque"><h2>${t('Die KI malt')}</h2><p>${t('{done} von {count} Bildern fertig. Gleich kannst du eins aussuchen.', { done, count })}</p></div>`;
-  }
+  if (work?.active) return '';
+  if (work) return meanwhile();
+  if (phase === 'clue') return empty(turnTitle(), t('{name} denkt sich einen Prompt aus.', { name: masterName() })) + takeOver;
   if (phase === 'painting') {
     return `<div class="frame"><div class="blank painting"><i></i><strong>${t('Die KI malt')}</strong><span>${t('Erwartet nicht zu viel.')}</span></div></div>`;
   }
-  if (phase === 'review') {
-    if (!(myTurn && you.master)) return empty(t('Bild ist fertig'), t('{name} überlegt noch, ob man das zeigen kann.', { name: masterName })) + takeOver;
-    const several = clue.images.length > 1;
-    const pictures = several
-      ? `<div class="frame"><div class="picks" role="group" aria-label="${t('Bilder zur Auswahl')}">${clue.images
-          .map((id, i) => `<button class="art" data-do="choose" data-pick="${i}"><img src="/img/${id}" alt="${t('Bild {n}', { n: i + 1 })}"></button>`).join('')}</div></div>`
-      : picture({ image: clue.images[0] });
-    return `${pictures}
-      <div class="plaque"><p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')}</p>
-        ${several ? `<p>${state.duo ? t('Welches Bild willst du zeigen?') : t('Welches Bild soll dein Team sehen?')}</p>` : ''}
-        <button class="main" data-do="show">${several ? t('Dieses zeigen') : t('So zeigen')}</button>
-        ${clue.rerollsLeft ? `<button data-do="reroll">${t('Neu prompten (noch {n}-mal)', { n: clue.rerollsLeft })}</button>${state.duo ? `<p class="hint">${t('Dafür deckt die Kritikerin sofort eine Karte auf.')}</p>` : ''}` : ''}</div>`;
-  }
-  const guessing = myTurn && (you.shared || !you.master);
-  const left = t('noch {guesses}', { guesses: plural(clue.guessesLeft, t('Versuch'), t('Versuche')) });
-  const task = you.shared ? (state.duo ? t('Klick hier an, was gerufen wird, und deck es auf.') : t('Klickt hier an, was euer Team ruft, und deckt es auf.')) : guessing ? t('Tippt Karten an und deckt sie dann auf.') : `${guessTitle()}.`;
-  return `${picture(clue)}
+  if (phase === 'review') return empty(t('Bild ist fertig'), t('{name} überlegt noch, ob man das zeigen kann.', { name: masterName() })) + takeOver;
+
+  const guessing = you.team === game.turn && (you.shared || !you.master);
+  const task = you.shared ? t('Klick hier an, was gerufen wird, und deck es auf.') : guessing ? t('Tippt Karten an und deckt sie dann auf.') : `${guessTitle()}.`;
+  return `${picture(clue.image)}
     <div class="plaque">
       ${you.shared ? `<h2 class="turn ${game.turn}">${guessTitle()}</h2>` : ''}
-      <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')} <small>${left}</small></p>
+      <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? t('Wort') : t('Wörter')} <small>${guessesLeft()}</small></p>
       <p>${task}</p>
       ${clue.prompt ? `<p class="hint">${t('Prompt: {prompt}', { prompt: esc(clue.prompt) })}</p>` : ''}
-      ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>${t('Zug beenden')}</button>` : ''}
+      ${guessing ? passButton() : ''}
     </div>`;
 }
 
@@ -706,14 +822,19 @@ function below() {
     .map((p) => person(p).replace('</li>', p.master ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
-  const gallery = past.map((c) => `
+  const figure = (c, title) => `
     <figure class="${c.team}">
-      <button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}"><img src="/img/${c.image}" alt="${t('Früherer Hinweis')}"></button>
-      <figcaption><b>${clueTitle(c)}</b>
-        ${c.guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('')}
+      ${pic(c.image, t('Früherer Hinweis'))}
+      <figcaption><b>${title}</b>
+        ${chips(c.guesses ?? [])}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</figcaption>
-    </figure>`).reverse().join('');
-  return `${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
+    </figure>`;
+  const gallery = past.map((c) => figure(c, clueTitle(c))).reverse().join('');
+  const saved = game.saved.map((c) => {
+    const shown = game.history.find((h) => h.image === c.image);
+    return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'));
+  }).join('');
+  return `${saved ? `<h2>${phase === 'over' ? t('Gemerkte Werke') : t('Fürs Ende gemerkt')}</h2><div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
     ? `<div class="plaque"><p>${t('Das Ratefenster ist zu.')}</p><button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button></div>` : ''}`;
 }
 
@@ -726,9 +847,10 @@ function showNumbers() {
 
 function showChosen() {
   const picks = [...document.querySelectorAll('[data-pick]')];
-  for (const pick of picks) pick.setAttribute('aria-pressed', Number(pick.dataset.pick) === chosen);
+  const current = chosen ?? work?.clue?.ready ?? null;
+  for (const pick of picks) pick.setAttribute('aria-pressed', Number(pick.dataset.pick) === current);
   const show = document.querySelector('[data-do=show]');
-  if (show) show.disabled = picks.length > 0 && chosen === null;
+  if (show) show.disabled = picks.length > 0 && current === null;
 }
 
 const inviteLink = () => `${location.origin}/#${session.code}`;
@@ -774,12 +896,15 @@ const DO = {
   mark: ({ card }) => act('mark', { card: Number(card) }),
   reveal: ({ card }) => act('reveal', { card: Number(card) }),
   pass: () => act('pass'),
-  show: () => act('show', { picture: chosen ?? 0 }),
+  show: () => act('show', { picture: chosen ?? work.clue.ready ?? 0, team: work.team, number }),
+  undecide: () => act('show', { picture: null, team: work.team }),
   choose: ({ pick }) => {
     chosen = Number(pick);
     showChosen();
+    if (work.clue.ready !== null && !work.active) DO.show(); // already decided, so change that
   },
-  reroll: () => act('reroll'),
+  reroll: () => act('reroll', { team: work.team }),
+  save: ({ image }) => act('save', { image }),
   number: ({ n }) => {
     number = Number(n);
     showNumbers();
@@ -842,8 +967,12 @@ document.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target.dataset.form;
   if (form === 'prompt' && number === null) toast(t('Wähle noch die Anzahl der Wörter.'));
-  else if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number });
+  else if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number, team: work.team });
   else enter(form === 'create' && !$('#code')?.value);
+});
+
+document.addEventListener('input', (event) => {
+  if (event.target.id === 'prompt') draft = event.target.value;
 });
 
 document.addEventListener('keydown', (event) => {

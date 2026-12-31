@@ -156,13 +156,30 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 /* playing */
 [data-screen=play] main { display: grid; gap: clamp(1rem, 2vw, 2rem); grid-template-columns: minmax(260px, 24rem) minmax(0, 1fr); align-items: start; }
 #stage { display: grid; gap: 1rem; }
+#stage > div:empty { display: none; }
+#now, #work, #other { display: grid; gap: 1rem; min-width: 0; }
+.pic { position: relative; min-width: 0; }
+.star {
+  position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; min-height: 0; padding: 0; font-size: 1.4rem; line-height: 1;
+  border-radius: 50%; background: #17150fb3; color: #fff; border-color: #ffffff80;
+}
+.star:hover:not(:disabled) { background: #17150f; border-color: #fff; }
+.star[aria-pressed=true] { color: #ffc42e; border-color: #ffc42e; }
+.meanwhile { gap: .6rem; }
+.meanwhile > div { min-width: 0; }
+.meanwhile .turn { font-size: 1.25rem; }
+.meanwhile.single { grid-template-columns: 8rem minmax(0, 1fr); align-items: start; }
+.meanwhile button:not(.art, .star) { margin-top: .5rem; min-height: 38px; }
+.thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.thumbs .star { top: 3px; right: 3px; width: 28px; height: 28px; font-size: 1rem; }
+.ready-pic { outline: 4px solid var(--gold); }
 #options { grid-column: 1 / -1; }
 #options dl { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; font-size: .88rem; }
 #options dl div { display: flex; gap: .4rem; }
 #options dt { opacity: .75; }
 #options dd { margin: 0; font-weight: 650; }
 .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #6b4c14; }
-.picks .art { cursor: pointer; position: relative; }
+.picks .art[data-pick] { cursor: pointer; position: relative; }
 .picks .art[aria-pressed=true]::after { content: ''; position: absolute; inset: 0; border: 6px solid var(--ivory); box-shadow: inset 0 0 0 4px var(--blue); }
 #below { grid-column: 1 / -1; display: grid; gap: 1rem; }
 .count { font-size: 1.1rem; }
@@ -221,7 +238,7 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 .fresh .face { animation: turn .5s ease-out; }
 @keyframes turn { from { transform: perspective(600px) rotateY(90deg); } }
 
-.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 45%), 1fr)); gap: 1rem; }
 figure { background: var(--ivory); color: var(--ink); padding: 8px; border-radius: 3px; border-top: 6px solid; }
 figure.red { border-color: var(--red); }
 figure.blue { border-color: var(--blue); }
@@ -262,10 +279,9 @@ dialog::backdrop { background: #000c; }
 @media (max-width: 800px) {
   [data-screen=play] main { grid-template-columns: minmax(0, 1fr); padding: .6rem; }
   /* picture and label side by side, so that the board fits below them */
-  #stage:has(img) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: start; }
+  #now:has(> .frame img) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .6rem; align-items: start; }
   #stage .frame { width: min(100%, 34vh); margin: auto; padding: 12px; }
-  #stage:has(.picks) { grid-template-columns: minmax(0, 1fr); }
-  #stage:has(.picks) .frame { width: min(100%, 60vh); }
+  #work .frame:has(.picks) { width: min(100%, 60vh); }
   #stage .blank { padding: .5rem; }
   #stage .plaque { padding: .7rem; gap: .5rem; }
   .card { aspect-ratio: 5 / 4; }
@@ -413,3 +429,8 @@ footer a { color: inherit; }
 .languages button:first-child { border-radius: 4px 0 0 4px; }
 .languages button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .languages [aria-pressed=true], .languages button:hover:not(:disabled) { background: var(--ivory); color: var(--ink); }
+@media (max-width: 360px) {
+  .me { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .me small { display: none; }
+  header .quiet { padding: .5rem .1rem; }
+}

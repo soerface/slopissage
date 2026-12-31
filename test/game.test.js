@@ -54,7 +54,7 @@ test('guessers never see the colours or the prompt, before the end', () => {
     assert.ok(g.room.view(player).game.cards.every((c) => c.kind === null));
   }
   const otherMaster = g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster;
-  assert.ok(!JSON.stringify(g.room.view(otherMaster)).includes('qwertz'));
+  assert.equal(g.room.view(otherMaster).game.clue.prompt, 'qwertz'); // the artists know everything
   assert.ok(g.room.view(g.master()).game.cards.every((c) => c.kind));
 
   g.room.reveal(g.guesser(), g.find('black'));
@@ -100,7 +100,7 @@ test('finding all words wins, also when the other team does it', () => {
 test('only the right people may act', () => {
   const g = started();
   const waiting = g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster;
-  assert.throws(() => g.room.prompt(waiting, 'x', 1), /nicht dran/);
+  assert.throws(() => g.room.prompt(waiting, '', 1), /Prompt/); // may prepare, see below
   assert.throws(() => g.room.prompt(g.guesser(), 'x', 1), /Slopkünstler/);
   g.clue();
   assert.throws(() => g.room.reveal(g.master(), 0), /raten nicht/);
@@ -364,4 +364,168 @@ test('the board has words of the chosen language, and new ones in the next round
     g.room.start();
     assert.ok(g.room.game.cards.every((c) => !first.includes(c.word)));
   }
+});
+
+const otherArtist = (g) => (g.turn() === 'red' ? g.p.blueMaster : g.p.redMaster);
+
+test('the other artist prepares a clue, which is shown when the turn comes', () => {
+  const g = started({ pictures: 2, rerolls: 1 });
+  const artist = otherArtist(g);
+  const team = artist.team;
+  g.room.painted(g.room.prompt(g.master(), 'first', 3), ['a', 'b']);
+  g.room.show(g.master(), 0);
+
+  const job = g.room.prompt(artist, 'secret', 2);
+  assert.equal(g.room.phase, 'guess');
+  assert.equal(job.team, team);
+  assert.throws(() => g.room.prompt(artist, 'again', 2), /gerade nicht/);
+  assert.equal(g.room.view(artist).game.next.step, 'painting');
+  g.room.painted(job, ['c', 'd']);
+  assert.throws(() => g.room.show(artist, 5), /Bild/);
+  g.room.show(artist, 1);
+  for (const player of [g.p.red, g.p.blue, g.watcher]) {
+    const view = g.room.view(player);
+    assert.equal(view.game.next, null);
+    assert.ok(!/secret|"c"|"d"/.test(JSON.stringify(view)));
+  }
+
+  g.room.reveal(g.guesser(), g.find('neutral'));
+  assert.equal(g.turn(), team);
+  assert.equal(g.room.phase, 'guess');
+  assert.deepEqual([g.room.game.clue.image, g.room.game.clue.number, g.room.game.next], ['d', 2, null]);
+});
+
+test('work on a clue goes on wherever it is when the turn comes', () => {
+  for (const [prepare, phase] of [
+    [() => {}, 'clue'],
+    [(room, artist) => room.prompt(artist, 'x', 1), 'painting'],
+    [(room, artist) => room.painted(room.prompt(artist, 'x', 1), ['c', 'd']), 'review'],
+    [(room, artist) => room.paintFailed(room.prompt(artist, 'x', 1)), 'clue'],
+    [(room, artist) => {
+      room.painted(room.prompt(artist, 'x', 1), ['c', 'd']);
+      room.show(artist, 0);
+      room.show(artist, null); // changed their mind
+    }, 'review'],
+    [(room, artist) => {
+      room.painted(room.prompt(artist, 'x', 1), ['c', 'd']);
+      room.reroll(artist);
+    }, 'clue'],
+  ]) {
+    const g = started({ rerolls: 1 });
+    g.room.painted(g.room.prompt(g.master(), 'first', 1), ['a']);
+    g.room.show(g.master(), 0);
+    prepare(g.room, otherArtist(g));
+    g.room.reveal(g.guesser(), g.find('neutral'));
+    assert.equal(g.room.phase, phase);
+  }
+});
+
+test('a picture that is finished after the turn has come', () => {
+  const g = started();
+  g.clue(1);
+  const job = g.room.prompt(otherArtist(g), 'x', 1);
+  g.room.reveal(g.guesser(), g.find('neutral'));
+  g.room.painted(job, ['c']);
+  assert.deepEqual([g.room.phase, g.room.game.clue.image], ['guess', 'c']);
+});
+
+test('a prepared clue is not shown blindly after the other team has uncovered own words', () => {
+  const g = started();
+  const artist = otherArtist(g);
+  g.clue(1);
+  g.room.painted(g.room.prompt(artist, 'x', 3), ['c']);
+  assert.equal(g.room.game.next.ready, 0);
+  g.room.reveal(g.guesser(), g.find(artist.team));
+  assert.equal(g.room.phase, 'review');
+  assert.equal(g.room.view(artist).game.clue.outdated, true);
+  g.room.reroll(artist); // free, although there are no rerolls
+  g.room.painted(g.room.prompt(artist, 'y', 2), ['d']);
+  assert.equal(g.room.phase, 'guess');
+
+  const h = started();
+  const other = otherArtist(h);
+  h.clue(1);
+  h.room.painted(h.room.prompt(other, 'x', 3), ['c']);
+  h.room.reveal(h.guesser(), h.find(other.team));
+  assert.throws(() => h.room.show(other, 0, undefined, 0), /Anzahl/);
+  h.room.show(other, 0, undefined, 2);
+  assert.equal(h.room.game.clue.number, 2);
+});
+
+test('the number of an ordinary clue stays as it was', () => {
+  const g = started({ rerolls: 1 });
+  g.clue(3);
+  g.room.show(g.master(), 0, undefined, 1);
+  assert.equal(g.room.game.clue.number, 3);
+});
+
+test('on one computer the shared window says for which team it works', () => {
+  const room = new Room('TEST');
+  const { artists, guessers } = room.makeLocal();
+  const [artist, guesser] = [room.players.get(artists), room.players.get(guessers)];
+  room.settings.rerolls = 0;
+  room.start();
+  const [first, second] = room.game.turn === 'red' ? ['red', 'blue'] : ['blue', 'red'];
+  room.painted(room.prompt(artist, 'one', 1, first), ['a']);
+  assert.throws(() => room.prompt(guesser, 'x', 1, second), /nur an/);
+  assert.throws(() => room.prompt(artist, 'x', 1, 'green'), /Team/);
+  room.painted(room.prompt(artist, 'two', 1, second), ['b']);
+  assert.ok(!JSON.stringify(room.view(guesser)).includes('two'));
+  room.reveal(artist, room.game.cards.findIndex((c) => c.kind === 'neutral'));
+  assert.deepEqual([room.phase, room.game.clue.image], ['guess', 'b']);
+});
+
+test('nobody prepares for another team, or against the critic', () => {
+  const g = started();
+  g.clue(1);
+  const artist = otherArtist(g);
+  assert.equal(g.room.prompt(artist, 'x', 1, g.turn()).team, artist.team); // the claim is ignored
+  const d = duo();
+  d.clue(1);
+  assert.throws(() => d.room.prompt(d.a, 'x', 1), /gerade nicht/);
+  assert.throws(() => d.room.prompt(d.a, 'x', 1, 'blue'), /gerade nicht/);
+});
+
+test('the end of the game ends the work on the next clue', () => {
+  const g = started();
+  g.clue(1);
+  const job = g.room.prompt(otherArtist(g), 'x', 1);
+  g.room.reveal(g.guesser(), g.find('black'));
+  assert.equal(g.room.wants(job), false);
+  assert.equal(g.room.painted(job, ['c']), false);
+});
+
+test('saved pictures are shown to everyone at the end, also those that nobody has seen', () => {
+  const g = started({ rerolls: 1 });
+  const artist = g.master();
+  const job = g.room.prompt(artist, 'masterpiece', 1);
+  job.images.push('a');
+  g.room.save(artist, 'a'); // already while the others are being painted
+  g.room.painted(job, ['a', 'b']);
+  g.room.save(artist, 'b');
+  g.room.save(artist, 'b'); // no longer
+  assert.throws(() => g.room.save(artist, 'nothing'), /gibt es nicht/);
+  assert.throws(() => g.room.save(g.guesser(), 'a'), /Slopkünstler/);
+  g.room.show(artist, 1);
+  assert.deepEqual([...g.room.imagesInUse()].sort(), ['a', 'b']);
+  assert.deepEqual(g.room.view(g.guesser()).game.saved, []);
+  assert.ok(!JSON.stringify(g.room.view(g.watcher)).includes('masterpiece'));
+  assert.deepEqual(g.room.view(otherArtist(g)).game.saved, [{ image: 'a', team: artist.team, prompt: 'masterpiece' }]);
+  g.room.reveal(g.guesser(), g.find('black'));
+  assert.deepEqual(g.room.view(g.watcher).game.saved, [{ image: 'a', team: artist.team, prompt: 'masterpiece' }]);
+  g.room.toLobby(g.p.red);
+  assert.equal(g.room.imagesInUse().size, 0);
+});
+
+test('pictures nobody needs any more are not kept', () => {
+  const g = started({ rerolls: 1 });
+  g.room.painted(g.room.prompt(g.master(), 'x', 1), ['a', 'b']);
+  assert.deepEqual([...g.room.imagesInUse()], ['a', 'b']);
+  g.room.reroll(g.master());
+  const job = g.room.prompt(g.master(), 'y', 1);
+  job.images.push('c');
+  assert.deepEqual([...g.room.imagesInUse()], ['c']);
+  g.room.painted(job, ['c', 'd']);
+  g.room.show(g.master(), 1);
+  assert.deepEqual([...g.room.imagesInUse()], ['d']);
 });

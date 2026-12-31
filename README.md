@@ -12,6 +12,9 @@ zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 *In English: a party game where a bad local image AI paints the clues, in English and German, playable at
 [slopissage.soerface.de](https://slopissage.soerface.de). The language can be switched on the home page.*
 
+Slopkünstler können schon den nächsten Prompt vorbereiten, während das andere Team noch rät, sehen einander
+über die Schulter, und merken sich die schönsten Unfälle für die Galerie am Ende.
+
 ## Selbst betreiben
 
 Mit [Docker](https://docs.docker.com/engine/install/) unter Linux und einer Grafikkarte, die Vulkan kann

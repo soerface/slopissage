@@ -18,15 +18,18 @@ export function soundsFor(before, after) {
     else sounds.push(card.kind === old.turn ? 'right' : 'wrong');
   }
   if (!revealed.length && after.phase === 'guess' && count(game.cards) > count(old.cards)) sounds.push('mark');
-  if ((game.painting?.done ?? 0) > (old.painting?.done ?? 0)) sounds.push('painted');
+  if (game.turn === old.turn && (game.painting?.done ?? 0) > (old.painting?.done ?? 0)) sounds.push('painted');
 
   if (after.phase !== before.phase) {
     if (after.phase === 'painting') sounds.push('brush');
     if (after.phase === 'guess') sounds.push('show');
     if (after.phase === 'critic') sounds.push('critic');
     if (after.phase === 'over') sounds.push(won(after) ? 'win' : 'lose');
-    if (after.phase === 'clue' && game.turn === after.you.team && before.phase !== 'painting' && before.phase !== 'review') sounds.push('turn');
+  } else if (after.phase === 'guess' && game.history.length > old.history.length) {
+    sounds.push('show'); // a prepared picture, right after the other team's turn
   }
+  const newTurn = game.turn !== old.turn || (before.phase === 'critic' && after.phase === 'clue');
+  if (newTurn && game.turn === after.you.team && ['clue', 'painting', 'review'].includes(after.phase)) sounds.push('turn');
   return sounds;
 }
 

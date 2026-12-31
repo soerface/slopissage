@@ -100,8 +100,10 @@ function dropImage(id) {
   images.delete(id);
 }
 
-function dropImages(room) {
-  for (const [id, image] of images) if (image.code === room.code) dropImage(id);
+/** Forgets the pictures of a room that nobody can see any more. */
+function tidyImages(room) {
+  const used = room.imagesInUse();
+  for (const [id, image] of images) if (image.code === room.code && !used.has(id)) dropImage(id);
 }
 
 /** Lets the critic uncover her cards one by one, slowly enough to be seen. */
@@ -120,7 +122,7 @@ function runCritic(room) {
 function closeRoom(room) {
   const listeners = [...streams.get(room.code).keys()];
   room.toRest();
-  dropImages(room);
+  tidyImages(room);
   rooms.delete(room.code);
   streams.delete(room.code);
   for (const res of listeners) {
@@ -132,9 +134,9 @@ function closeRoom(room) {
 async function paintJob(room, job) {
   const ids = job.images;
   for (let i = 0; i < job.count; i++) {
-    if (room.game?.job !== job) break; // the game was stopped
+    if (!room.wants(job)) break; // the game has ended
     try {
-      const picture = await studio.paint(job.prompt, job.quality, () => room.game?.job === job);
+      const picture = await studio.paint(job.prompt, job.quality, () => room.wants(job));
       const id = randomBytes(16).toString('base64url');
       keepImage(id, { ...picture, code: room.code });
       ids.push(id);
@@ -144,12 +146,14 @@ async function paintJob(room, job) {
     }
     if (ids.length < job.count) broadcast(room);
   }
+  if (!room.wants(job)) return tidyImages(room);
   if (ids.length) {
-    if (!room.painted(job, ids)) return ids.forEach(dropImage);
+    room.painted(job, ids);
+    tidyImages(room);
   } else {
-    if (!room.paintFailed(job)) return;
+    room.paintFailed(job);
     for (const [res, player] of streams.get(room.code) ?? []) {
-      if (player.master && room.teamOf(player) === room.game.turn) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
+      if (player.master && (player.shared || player.team === job.team)) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
     }
   }
   broadcast(room);
@@ -166,26 +170,19 @@ const ACTIONS = {
     room.mayManage(player);
     room.start();
     metrics.games.add(1, { mode: room.game.duo ? 'duo' : 'teams', local: room.local });
-    dropImages(room);
   },
   lobby: (room, player) => room.toLobby(player),
-  prompt: (room, player, { prompt, number }) => {
+  prompt: (room, player, { prompt, number, team }) => {
     if (!studio.open) throw new GameError('Das Atelier hat gerade geschlossen, niemand kann malen.');
     if (studio.full) {
       metrics.refused.add(1, { limit: 'queue' });
       throw new GameError('Im Atelier ist gerade zu viel los. Versuch es in einer Minute noch einmal.');
     }
-    const unused = room.game?.clue?.images ?? []; // of the attempt before
-    const job = room.prompt(player, prompt, number);
-    unused.forEach(dropImage);
-    paintJob(room, job);
+    paintJob(room, room.prompt(player, prompt, number, team));
   },
-  reroll: (room, player) => room.reroll(player),
-  show: (room, player, { picture }) => {
-    room.show(player, picture);
-    const { image, images: all } = room.game.clue;
-    all.filter((id) => id !== image).forEach(dropImage);
-  },
+  reroll: (room, player, { team }) => room.reroll(player, team),
+  show: (room, player, { picture, team, number }) => room.show(player, picture, team, number),
+  save: (room, player, { image }) => room.save(player, image),
   mark: (room, player, { card }) => room.mark(player, card),
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),
@@ -320,6 +317,7 @@ async function handle(req, res) {
     if (!player) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
     if (!Object.hasOwn(ACTIONS, type)) throw new GameError('Das geht nicht.');
     ACTIONS[type](room, player, args);
+    tidyImages(room);
     broadcast(room);
     runCritic(room);
     return reply(res, 200, {});
@@ -343,7 +341,8 @@ setInterval(() => {
 setInterval(() => {
   for (const [code, room] of rooms) {
     if (streams.get(code).size || Date.now() - room.touched < ROOM_LIFETIME) continue;
-    dropImages(room);
+    room.toRest();
+    tidyImages(room);
     rooms.delete(code);
     streams.delete(code);
   }
