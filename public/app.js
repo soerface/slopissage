@@ -145,7 +145,7 @@ function localLobby() {
         <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Davor sitzen alle, die raten.</li>
         <li>Vor diesem Fenster hier sitzen beide Slopkünstler. Es zeigt die Farben der Karten, also gut abschirmen.</li>
       </ol>
-      <button class="${ready ? '' : 'main'}" data-do="guessers">${ready ? 'Ratefenster ist offen' : 'Ratefenster öffnen'}</button>
+      ${ready ? '<p class="ready">✓ Ratefenster ist offen</p>' : '<button class="main" data-do="guessers">Ratefenster öffnen</button>'}
     </div>
     <div class="plaque settings">${Object.entries(SETTINGS).map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
     <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>Spiel starten</button>

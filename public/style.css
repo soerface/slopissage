@@ -264,6 +264,7 @@ dialog::backdrop { background: #000c; }
 
 /* the guessers' window on a big screen, read from the sofa */
 .plaque ol { padding-left: 1.3rem; display: grid; gap: .35rem; }
+.ready { min-height: 44px; display: grid; place-content: center; font-weight: 650; color: var(--wall); }
 .turn { font-size: 1.7rem; }
 .turn.red { color: var(--red); }
 .turn.blue { color: var(--blue); }
