@@ -13,6 +13,9 @@ const lastRoom = `room-${slot}`;
 const tokenKey = (code) => `token-${code}-${slot}`;
 const roomInUrl = () => (/^#([A-Za-z]{4})$/.exec(location.hash)?.[1] ?? '').toUpperCase();
 
+// Playing on one computer: this window is for the Slopkünstler ('kunst') or the guessers ('raten').
+let side = null;
+
 let state = null;
 let session = null; // { code, token }
 let stream = null;
@@ -74,7 +77,7 @@ async function reconnect(failed) {
     if (stream !== failed) return;
     if (error.status === 403 || error.status === 404) {
       localStorage.removeItem(tokenKey(code));
-      if (localStorage.getItem(lastRoom) === code) localStorage.removeItem(lastRoom);
+      if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
       leave();
       return toast('Diesen Raum gibt es nicht mehr.');
     }
@@ -85,7 +88,7 @@ async function reconnect(failed) {
 
 function leave() {
   stream?.close();
-  stream = state = session = puppets = null;
+  stream = state = session = puppets = side = null;
   document.body.classList.remove('offline');
   history.replaceState(null, '', location.pathname + location.search);
   render();
@@ -105,6 +108,49 @@ async function enter(create) {
   } catch (error) {
     toast(error.message);
   }
+}
+
+// --- playing on one computer ---
+
+const localHash = (code, which) => `local-${code}-${which}`;
+
+async function startLocal() {
+  try {
+    const { code, artists, guessers } = await post('/api/rooms', { local: true });
+    localStorage.setItem(`local-${code}`, JSON.stringify({ kunst: artists, raten: guessers }));
+    localStorage.setItem(lastRoom, localHash(code, 'kunst'));
+    location.hash = localHash(code, 'kunst');
+  } catch (error) {
+    toast(error.message);
+  }
+}
+
+const openGuessers = () => {
+  const url = `${location.pathname}#${localHash(session.code, 'raten')}`;
+  if (!window.open(url, `slopissage-${session.code}`, 'popup,width=1280,height=800')) toast('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.');
+};
+
+const otherWindow = () => state.players.find((p) => p.shared && p.id !== state.you.id);
+
+function localLobby() {
+  if (side === 'raten') {
+    return `<div class="home">${empty('Gleich geht es los', 'Zieh dieses Fenster auf den großen Bildschirm.')}
+      <button data-do="fullscreen">Vollbild</button></div>`;
+  }
+  const ready = otherWindow().online;
+  return `<div class="lobby">
+    <div class="plaque">
+      <h2>An einem Rechner spielen</h2>
+      <ol>
+        <li>Öffne das Ratefenster und zieh es auf den großen Bildschirm. Davor sitzen alle, die raten.</li>
+        <li>Vor diesem Fenster hier sitzen beide Slopkünstler. Es zeigt die Farben der Karten, also gut abschirmen.</li>
+      </ol>
+      <button class="${ready ? '' : 'main'}" data-do="guessers">${ready ? 'Ratefenster ist offen' : 'Ratefenster öffnen'}</button>
+    </div>
+    <div class="plaque settings">${Object.entries(SETTINGS).map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
+    <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>Spiel starten</button>
+      <p>${ready ? 'Es kann losgehen.' : 'Es fehlt noch das Ratefenster.'}</p></div>
+  </div>`;
 }
 
 // --- debug mode: open /#debug to play all roles of a running game in one tab ---
@@ -181,6 +227,7 @@ function put(selector, html) {
 function render(before) {
   const screen = !state ? 'home' : state.phase === 'lobby' ? 'lobby' : 'play';
   document.body.dataset.screen = screen;
+  document.body.dataset.side = side ?? '';
   document.body.dataset.turn = (state?.phase === 'over' ? state.game.winner : state?.game?.turn) ?? '';
   document.body.classList.toggle('debugging', Boolean(puppets));
   put('#debug', puppets ? debugBar() : '');
@@ -188,7 +235,7 @@ function render(before) {
   if (state?.phase !== 'review') chosen = null;
   put('#top', state ? topBar() : '');
   if (screen === 'home') put('#main', home());
-  if (screen === 'lobby') put('#main', lobby());
+  if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
   if (screen === 'play') {
     put('#main', '<section id="stage"></section><section id="board"></section><section id="options" aria-label="Einstellungen"></section><section id="below"></section>');
     const draft = $('#prompt')?.value;
@@ -204,16 +251,16 @@ function render(before) {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
+  const role = you.shared ? (you.master ? 'Slopkünstler' : 'Alle, die raten') : !you.team ? 'schaut zu' : you.master ? `Slopkünstler ${TEAM[you.team]}` : `Team ${TEAM[you.team]}`;
   return `
     <header>
-      <button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>
+      ${state.local ? '' : `<button class="code" data-do="invite" title="Andere einladen"><small>Raum</small> ${code}</button>`}
       ${game ? `<div class="score">
         <span class="red">${game.left.red}<small> Rot</small></span>
         <span class="blue">${game.left.blue}<small> Blau</small></span>
       </div>` : ''}
       <div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>
-      <button class="quiet" data-do="leave">Verlassen</button>
+      ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>' : '<button class="quiet" data-do="leave">Verlassen</button>'}
     </header>
     <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
 }
@@ -225,7 +272,7 @@ function home() {
   return `
     <div class="home">
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
-      ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">Zurück in Raum ${last}</button>` : ''}
+      ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? 'Zurück zum Spiel an diesem Rechner' : `Zurück in Raum ${last}`}</button>` : ''}
       <form class="plaque" data-form="${invited ? 'join' : 'create'}">
         <label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>
         ${invited
@@ -236,6 +283,8 @@ function home() {
              <div class="row"><input id="code" maxlength="4" placeholder="Code" aria-label="Raumcode" autocomplete="off" autocapitalize="characters">
              <button type="button" data-do="join">Beitreten</button></div>`}
       </form>
+      ${invited ? '' : `<div class="plaque"><button data-do="local">An einem Rechner spielen</button>
+        <p class="hint">Mit zwei Fenstern: eins auf dem großen Bildschirm für alle, die raten, eins für beide Slopkünstler.</p></div>`}
       <details class="plaque rules"><summary>Spielregeln</summary>
         <p>Zwei Teams suchen ihre Wörter auf einem Tisch mit 25 Karten. Hinweise gibt es nur als schlechte KI-Bilder.</p>
         <h3>Die Teams</h3>
@@ -328,7 +377,7 @@ function promptForm(clue) {
   const words = game.cards.filter((c) => c.kind === you.team && !c.revealed);
   return `
     <form class="plaque prompt ${you.team}" data-form="prompt">
-      <h2>Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}</h2>
+      <h2>${you.shared ? `Team ${TEAM[you.team]} promptet` : `Deine Wörter sind ${you.team === 'red' ? 'rot' : 'blau'}`}</h2>
       <p class="own">${words.map((c) => `<span class="chip ${you.team}">${esc(c.word)}</span>`).join(' ')}</p>
       <label for="prompt">Was soll die KI malen?</label>
       <textarea id="prompt" maxlength="300" rows="3" placeholder="a grumpy cat riding a toaster through space" required>${esc(clue?.prompt ?? '')}</textarea>
@@ -348,8 +397,8 @@ function stage() {
   const team = TEAM[game.turn];
   const myTurn = you.team === game.turn;
   const master = players.find((p) => p.team === game.turn && p.master);
-  const masterName = esc(master?.name ?? 'Der Slopkünstler');
-  const takeOver = !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
+  const masterName = state.local ? `Slopkünstler ${team}` : esc(master?.name ?? 'Der Slopkünstler');
+  const takeOver = !state.local && !you.master && you.team !== (game.turn === 'red' ? 'blue' : 'red') && (!master || !master.online)
     ? `<div class="plaque"><p>${masterName} ist gerade weg.</p><button data-do="sit" data-team="${game.turn}" data-master="1">Als Slopkünstler übernehmen</button></div>` : '';
 
   if (phase === 'over') {
@@ -383,9 +432,10 @@ function stage() {
   const task = guessing ? 'Tippt Karten an und deckt sie dann auf.' : `Team ${team} rät.`;
   return `${picture(clue)}
     <div class="plaque">
+      ${you.shared ? `<h2 class="turn ${game.turn}">Team ${team} rät</h2>` : ''}
       <p class="count"><b>${clue.number}</b> ${clue.number === 1 ? 'Wort' : 'Wörter'} <small>${left}</small></p>
-      <p>${task}</p>
-      ${clue.prompt ? `<p class="hint">Dein Prompt: ${esc(clue.prompt)}</p>` : ''}
+      ${you.shared && you.master ? '' : `<p>${task}</p>`}
+      ${clue.prompt ? `<p class="hint">Prompt: ${esc(clue.prompt)}</p>` : ''}
       ${guessing ? `<button data-do="pass" ${clue.guessed ? '' : 'disabled'}>Zug beenden</button>` : ''}
     </div>`;
 }
@@ -412,7 +462,7 @@ function board(before) {
 
 function below() {
   const { game, phase, players, you } = state;
-  const people = ['red', 'blue'].map((team) => `<div class="${team}"><h3>Team ${TEAM[team]}</h3><ul>${players
+  const people = state.local ? '' : ['red', 'blue'].map((team) => `<div class="${team}"><h3>Team ${TEAM[team]}</h3><ul>${players
     .filter((p) => p.team === team).sort((a, b) => b.master - a.master)
     .map((p) => person(p).replace('</li>', p.master ? ' <small>promptet</small></li>' : '</li>')).join('')}</ul>
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">Hier mitraten</button>`}</div>`).join('');
@@ -424,7 +474,8 @@ function below() {
         ${c.guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('')}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</figcaption>
     </figure>`).reverse().join('');
-  return `${gallery ? `<h2>Bisherige Werke</h2><div class="gallery">${gallery}</div>` : ''}<div class="people">${people}</div>`;
+  return `${gallery ? `<h2>Bisherige Werke</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
+    ? '<div class="plaque"><p>Das Ratefenster ist zu.</p><button class="main" data-do="guessers">Ratefenster öffnen</button></div>' : ''}`;
 }
 
 // --- input ---
@@ -507,6 +558,9 @@ const DO = {
   close: (_, button) => button.closest('dialog').close(),
   back: ({ code }) => (location.hash = code),
   invite: showInvite,
+  local: startLocal,
+  guessers: openGuessers,
+  fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
   puppet: ({ index }) => {
     follow = false;
     connect(session.code, puppets[index]);
@@ -547,6 +601,10 @@ document.addEventListener('keydown', (event) => {
 
 function open() {
   if (location.hash === '#debug') return startDebug();
+  const local = /^#local-([A-Z]{4})-(kunst|raten)$/.exec(location.hash);
+  const tokens = local && JSON.parse(localStorage.getItem(`local-${local[1]}`));
+  side = tokens ? local[2] : null;
+  if (side) return connect(local[1], tokens[side]);
   const debug = /^#debug-([A-Z]{4})$/.exec(location.hash)?.[1];
   puppets = debug ? JSON.parse(localStorage.getItem(`debug-${debug}`)) : null;
   if (puppets) return connect(debug, puppets[0]);

@@ -142,6 +142,28 @@ test('settings of a running game can only be changed in debug rooms', () => {
   assert.equal(g.room.lab, null);
 });
 
+test('on one computer two windows play for both teams', () => {
+  const room = new Room('TEST');
+  room.settings.rerolls = 0;
+  const { artists, guessers } = room.makeLocal();
+  const [artist, guesser] = [room.players.get(artists), room.players.get(guessers)];
+  assert.throws(() => room.join(''), /Namen/);
+  room.start();
+  for (let i = 0; i < 2; i++) {
+    const turn = room.game.turn;
+    assert.throws(() => room.prompt(guesser, 'qwertz', 1), /Slopkünstler/);
+    room.painted(room.prompt(artist, 'qwertz', 1), ['img']);
+    assert.throws(() => room.reveal(artist, 0), /raten nicht/);
+    const seen = JSON.stringify(room.view(guesser));
+    assert.ok(!seen.includes('qwertz') && room.view(guesser).game.cards.every((c) => c.revealed || c.kind === null));
+    assert.ok(room.view(artist).game.cards.every((c) => c.kind));
+    room.reveal(guesser, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
+    assert.notEqual(room.game.turn, turn);
+  }
+  const visitor = room.players.get(room.join('Besuch'));
+  assert.throws(() => room.sit(visitor, 'red', true), /einem Rechner/);
+});
+
 test('only the chosen one of several pictures gets out', () => {
   const g = started({ pictures: 2 });
   const job = g.room.prompt(g.master(), 'qwertz', 1);

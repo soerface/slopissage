@@ -48,6 +48,7 @@ export class Room {
     this.phase = 'lobby'; // lobby, clue, painting, review, guess, over
     this.usedWords = new Set();
     this.game = null;
+    this.local = false; // see makeLocal
     this.lab = null; // picture options that replace the level, only in debug rooms
     this.touched = Date.now();
   }
@@ -70,6 +71,25 @@ export class Room {
     return token;
   }
 
+  /**
+   * For playing on one computer: a window for both Slopkünstler and one for everyone who guesses.
+   * Each is a player who acts for whichever team has the turn. Nameless, so that nobody can take
+   * their seats through `join`. Returns their tokens.
+   */
+  makeLocal() {
+    this.local = true;
+    const add = (master) => {
+      const token = newId();
+      this.players.set(token, { id: newId(), name: '', team: null, master, shared: true, sawKey: master, online: 0 });
+      return token;
+    };
+    return { artists: add(true), guessers: add(false) };
+  }
+
+  teamOf(player) {
+    return player.shared ? (this.game?.turn ?? null) : player.team;
+  }
+
   /** Debug rooms are those with puppets. */
   get debug() {
     return [...this.players.values()].some((p) => p.puppet);
@@ -83,6 +103,7 @@ export class Room {
 
   sit(player, team, master) {
     if (!['red', 'blue', null].includes(team)) throw new GameError('Dieses Team gibt es nicht.');
+    if (this.local) throw new GameError('In diesem Raum wird an einem Rechner gespielt.');
     master = Boolean(master && team);
     const running = this.phase !== 'lobby' && this.phase !== 'over';
     // Whoever has seen the colours can't go back to guessing.
@@ -149,6 +170,7 @@ export class Room {
   }
 
   missing() {
+    if (this.local) return null;
     for (const [team, label] of [['red', 'Team Rot'], ['blue', 'Team Blau']]) {
       if (!this.master(team)) return `${label} braucht noch einen Slopkünstler.`;
       if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
@@ -160,7 +182,7 @@ export class Room {
 
   toLobby(player) {
     if (this.phase !== 'over') throw new GameError('Das Spiel läuft noch.');
-    if (!player.team) throw new GameError('Das entscheiden die Teams.');
+    if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
     this.phase = 'lobby';
     this.game = null;
   }
@@ -287,7 +309,7 @@ export class Room {
 
   need(player, phase, master) {
     if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
-    if (player.team !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
+    if (this.teamOf(player) !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
     if (player.master !== master) {
       throw new GameError(master ? 'Das darf nur der Slopkünstler.' : 'Slopkünstler raten nicht mit.');
     }
@@ -308,13 +330,15 @@ export class Room {
   view(player) {
     const g = this.game;
     const people = [...this.players.values()];
+    const team = this.teamOf(player);
     const view = {
       code: this.code,
+      local: this.local,
       phase: this.phase,
       settings: this.settings,
       lab: this.lab !== null,
-      you: { id: player.id, name: player.name, team: player.team, master: player.master },
-      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, online: p.online > 0 })),
+      you: { id: player.id, name: player.name, team, master: player.master, shared: Boolean(player.shared) },
+      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, shared: Boolean(p.shared), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
       game: null,
     };
@@ -322,7 +346,7 @@ export class Room {
 
     const over = this.phase === 'over';
     const names = new Map(people.map((p) => [p.id, p.name]));
-    const ownClue = player.master && player.team === g.clue?.team;
+    const ownClue = player.master && team === g.clue?.team;
     const published = this.phase === 'guess' || over;
     view.game = {
       turn: g.turn,
@@ -353,7 +377,7 @@ export class Room {
         image: c.image,
         number: c.number,
         guesses: c.guesses,
-        prompt: over || (player.master && player.team === c.team) ? c.prompt : null,
+        prompt: over || (player.master && (player.shared || team === c.team)) ? c.prompt : null,
       })),
     };
     return view;

@@ -262,6 +262,23 @@ dialog::backdrop { background: #000c; }
 }
 @media (max-width: 800px) { #lab form { grid-template-columns: minmax(0, 1fr); } }
 
+/* the guessers' window on a big screen, read from the sofa */
+.plaque ol { padding-left: 1.3rem; display: grid; gap: .35rem; }
+.turn { font-size: 1.7rem; }
+.turn.red { color: var(--red); }
+.turn.blue { color: var(--blue); }
+@media (min-width: 1000px) {
+  [data-side=raten][data-screen=play] main { max-width: 2200px; grid-template-columns: min(34vw, 56vh) minmax(0, 1fr); }
+  [data-side=raten] #stage { font-size: clamp(1rem, 1.25vw, 1.7rem); }
+  [data-side=raten] .turn { font-size: 1.9em; }
+  [data-side=raten] .count { font-size: 1.5em; }
+  [data-side=raten] .count b { font-size: 2.6em; }
+  [data-side=raten] #board { max-width: 142vh; }
+  [data-side=raten] .word { font-size: clamp(10px, 14.5cqi, 60px); }
+  [data-side=raten] .word.medium { font-size: clamp(9px, 12.5cqi, 52px); }
+  [data-side=raten] .word.long { font-size: clamp(7.5px, 10.5cqi, 44px); }
+}
+
 @media (max-width: 800px) {
   [data-screen=play] main { grid-template-columns: minmax(0, 1fr); padding: .6rem; }
   /* picture and label side by side, so that the board fits below them */

@@ -24,6 +24,12 @@ Oder mehrere Tabs mit `?p=2`, `?p=3`, … öffnen, jeder ist dann eine eigene Pe
 
 Tests: `npm test`.
 
+## An einem Rechner spielen
+
+„An einem Rechner spielen“ auf der Startseite öffnet einen Raum für zwei Fenster desselben Browsers: das
+Ratefenster für den großen Bildschirm, und eins mit den Farben, vor dem beide Slopkünstler sitzen. Beide
+gelten immer für das Team, das gerade dran ist.
+
 ## Regeln
 
 Ausführlich auf der Startseite. Kurz: 25 Wörter, 9 für das Team, das anfängt, 8 für das andere, 7 neutrale, 1 schwarze

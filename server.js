@@ -65,9 +65,8 @@ async function paintJob(room, job) {
     room.painted(job, ids);
   } else {
     if (!room.paintFailed(job)) return;
-    const master = room.master(room.game.turn);
     for (const [res, player] of streams.get(room.code) ?? []) {
-      if (player === master) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
+      if (player.master && room.teamOf(player) === room.game.turn) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
     }
   }
   broadcast(room);
@@ -160,7 +159,11 @@ async function handle(req, res) {
     return res.end(image.data);
   }
   if (req.method === 'POST' && path === '/api/rooms') {
-    const { name } = await readJson(req);
+    const { name, local } = await readJson(req);
+    if (local === true) {
+      const room = newRoom();
+      return reply(res, 200, { code: room.code, ...room.makeLocal() });
+    }
     const probe = new Room('');
     probe.join(name); // don't open a room for an invalid name
     const room = newRoom();
