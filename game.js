@@ -164,13 +164,14 @@ export class Room {
     const missing = this.missing();
     if (missing) throw new GameError(missing);
 
-    let pool = WORDS.filter((w) => !this.usedWords.has(w.de));
+    const list = WORDS[this.settings.lang];
+    let pool = list.filter((w) => !this.usedWords.has(w.word));
     if (pool.length < 25) {
       this.usedWords.clear();
-      pool = WORDS;
+      pool = list;
     }
     const words = shuffle(pool).slice(0, 25);
-    words.forEach((w) => this.usedWords.add(w.de));
+    words.forEach((w) => this.usedWords.add(w.word));
 
     const duo = this.settings.mode === 'duo';
     const first = duo || randomInt(2) ? 'red' : 'blue';
@@ -186,7 +187,7 @@ export class Room {
       critic: null, // { pending, words, quip } once she has acted
       turn: first,
       cards: words.map((w, i) => ({
-        word: w[this.settings.lang],
+        word: w.word,
         forbidden: w.forbidden,
         kind: kinds[i],
         revealed: false,

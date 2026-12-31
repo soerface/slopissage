@@ -82,7 +82,7 @@ Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 | `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume und Bilder, alles nur im Speicher |
 | `studio.js` | Warteschlange der Bilder und die Schnittstelle für Painter |
 | `limits.js`, `metrics.js`, `token.js`, `png.js` | Limits, Statistik, Schlüssel der Painter, Metadaten entfernen |
-| `words.js` | Wortliste deutsch/englisch |
+| `words.js` | Wortlisten deutsch und englisch, fast nur Wörter mit mehreren Bedeutungen |
 | `public/` | Oberfläche, ohne Build-Schritt |
 | `painter/` | Worker, Bild-KI und Qualitätsstufen |
 

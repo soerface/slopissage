@@ -325,7 +325,7 @@ test('open words can be allowed', () => {
   assert.equal(g.room.phase, 'painting');
 });
 
-test('open words are forbidden in both languages', () => {
+test('open words are forbidden with all their meanings', () => {
   const g = started();
   const card = g.room.game.cards[0];
   for (const word of card.forbidden) {
@@ -342,6 +342,26 @@ test('findForbidden', () => {
   assert.equal(findForbidden('a grumpy wizard', ['king']), null);
 });
 
-test('word list has no duplicates', () => {
-  for (const lang of ['de', 'en']) assert.equal(new Set(WORDS.map((w) => w[lang])).size, WORDS.length);
+test('the word lists are long, without duplicates, and fit on the cards', () => {
+  for (const list of Object.values(WORDS)) {
+    assert.ok(list.length >= 250);
+    assert.equal(new Set(list.map((w) => w.word.toLowerCase())).size, list.length);
+    for (const { word, forbidden } of list) {
+      assert.match(word, /^\p{Lu}\p{L}{1,12}$/u);
+      assert.ok(forbidden.length >= 2 && forbidden.every((w) => w && w === w.trim()), word);
+    }
+  }
+});
+
+test('the board has words of the chosen language, and new ones in the next round', () => {
+  for (const lang of ['de', 'en']) {
+    const g = started({ lang });
+    const known = new Set(WORDS[lang].map((w) => w.word));
+    const first = g.room.game.cards.map((c) => c.word);
+    assert.ok(first.every((w) => known.has(w)));
+    g.room.end('red', 'words');
+    g.room.toLobby(g.p.red);
+    g.room.start();
+    assert.ok(g.room.game.cards.every((c) => !first.includes(c.word)));
+  }
 });
