@@ -1,0 +1,9 @@
+# To build the images from source instead of downloading them:
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+services:
+  game:
+    build: .
+  painter:
+    build:
+      context: .
+      dockerfile: painter/Dockerfile

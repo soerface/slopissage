@@ -4,7 +4,6 @@
 services:
   game:
     image: ghcr.io/soerface/slopissage-game:latest
-    build: .
     restart: unless-stopped
     ports:
       - "${GAME_PORT:-8765}:8765"
@@ -19,9 +18,6 @@ services:
 
   painter:
     image: ghcr.io/soerface/slopissage-painter:latest
-    build:
-      context: .
-      dockerfile: painter/Dockerfile
     restart: unless-stopped
     environment:
       GAME_URL: ${GAME_URL:-http://game:8765}

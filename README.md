@@ -70,6 +70,7 @@ Anfragen in `slopissage_refused_total`.
     npm test
     node scripts/bots.js ABCD      # Bots besetzen die freien Plätze eines Raums
     DEVICE=vulkan1 scripts/play.sh # alles ohne Container, mit Nix
+    docker compose -f compose.yaml -f compose.build.yaml up -d --build   # Container selbst bauen
 
 Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 

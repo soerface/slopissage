@@ -3,9 +3,6 @@
 services:
   painter:
     image: ghcr.io/soerface/slopissage-painter:cuda
-    build:
-      args:
-        SD_IMAGE: ghcr.io/leejet/stable-diffusion.cpp:master-cuda
     devices: !reset []
     deploy:
       resources:
