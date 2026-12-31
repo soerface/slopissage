@@ -40,7 +40,7 @@ Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Außerdem:
 - Die Prompts bleiben geheim und werden am Ende bei allen Bildern aufgelöst.
 - Einstellbar: wie schlecht die Bilder sind, wie viele es pro Prompt gibt (der Slopkünstler sucht eins
   aus), und wie oft man neu prompten darf (normalerweise einmal).
-- Niemand kann ein laufendes Spiel abbrechen. Wer rausfliegt, kommt über den Link zurück auf den
+- Niemand kann ein laufendes Spiel abbrechen (außer beim Spielen an einem Rechner). Wer rausfliegt, kommt über den Link zurück auf den
   eigenen Platz, auch auf einem anderen Gerät mit demselben Namen.
 - Verschwindet ein Slopkünstler, kann jemand aus dem Team übernehmen. Wer die Farben gesehen hat,
   darf in der Runde nicht mehr raten.

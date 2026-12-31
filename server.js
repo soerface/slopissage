@@ -44,10 +44,24 @@ function dropImages(room) {
   for (const [id, image] of images) if (image.code === room.code) images.delete(id);
 }
 
+/** Tells all windows to close and forgets the room. */
+function closeRoom(room) {
+  const listeners = [...streams.get(room.code).keys()];
+  room.game = null; // stops painting
+  dropImages(room);
+  rooms.delete(room.code);
+  streams.delete(room.code);
+  for (const res of listeners) {
+    send(res, 'quit', null);
+    res.end();
+  }
+}
+
 async function paintJob(room, job) {
   const options = job.options ?? LEVELS[job.quality];
   const ids = [];
   for (let i = 0; i < job.count; i++) {
+    if (room.game?.job !== job) break; // the game was stopped
     try {
       // A fixed seed from the lab would paint the same picture again.
       const picture = await paint(job.prompt, options.seed === undefined ? options : { ...options, seed: options.seed + i });
@@ -62,7 +76,7 @@ async function paintJob(room, job) {
     if (job.done < job.count) broadcast(room);
   }
   if (ids.length) {
-    room.painted(job, ids);
+    if (!room.painted(job, ids)) return ids.forEach((id) => images.delete(id));
   } else {
     if (!room.paintFailed(job)) return;
     for (const [res, player] of streams.get(room.code) ?? []) {
@@ -87,6 +101,10 @@ const ACTIONS = {
   mark: (room, player, { card }) => room.mark(player, card),
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),
+  quit: (room, player) => {
+    if (!room.local || !player.master) throw new GameError('Das geht nur beim Spielen an einem Rechner.');
+    closeRoom(room);
+  },
   lab: (room, player, { options }) => {
     if (options !== null) checkLab(room, options);
     room.lab = options;

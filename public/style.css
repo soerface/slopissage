@@ -247,6 +247,7 @@ dialog::backdrop { background: #000c; }
 #zoom img { display: block; width: min(86vw, 86vh); height: min(86vw, 86vh); object-fit: contain; }
 
 #invite .plaque { width: min(24rem, 86vw); text-align: center; }
+#stop .plaque { width: min(24rem, 86vw); }
 #invite svg { width: 100%; height: auto; }
 .link { overflow-wrap: anywhere; user-select: all; }
 

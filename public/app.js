@@ -61,6 +61,13 @@ function connect(code, token) {
     render(before);
     followTurn();
   });
+  stream.addEventListener('quit', () => {
+    localStorage.removeItem(`local-${code}`);
+    if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
+    const screen = side === 'raten';
+    leave();
+    if (screen) window.close(); // works, as the other window has opened it
+  });
   stream.addEventListener('problem', (event) => toast(JSON.parse(event.data)));
   stream.onerror = () => {
     document.body.classList.add('offline');
@@ -372,7 +379,10 @@ function topBar() {
         <span class="blue">${game.left.blue}<small> Blau</small></span>
       </div>` : ''}
       ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
-      ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>' : '<button class="quiet" data-do="leave">Verlassen</button>'}
+      ${side === 'raten' ? '<button class="quiet" data-do="fullscreen">Vollbild</button>'
+        : !state.local ? '<button class="quiet" data-do="leave">Verlassen</button>'
+        : game ? '<button class="quiet" data-do="stop">Spiel beenden</button>'
+        : '<button class="quiet" data-do="quit">Slopissage beenden</button>'}
     </header>
     <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
 }
@@ -695,6 +705,13 @@ const DO = {
   invite: showInvite,
   local: startLocal,
   guessers: openGuessers,
+  // Not confirm(), browsers may leave full screen for it.
+  stop: () => (state.phase === 'over' ? act('lobby') : $('#stop').showModal()),
+  stopped: (_, button) => {
+    button.closest('dialog').close();
+    act('lobby');
+  },
+  quit: () => act('quit'),
   fullscreen: () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()),
   puppet: ({ index }) => {
     follow = false;

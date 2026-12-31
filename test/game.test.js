@@ -166,6 +166,17 @@ test('on one computer the artists play for everyone, the other window only shows
   assert.throws(() => room.sit(visitor, 'red', true), /einem Rechner/);
 });
 
+test('on one computer the artists can stop a running game', () => {
+  const room = new Room('TEST');
+  const { artists, guessers } = room.makeLocal();
+  room.start();
+  const job = room.prompt(room.players.get(artists), 'qwertz', 1);
+  assert.throws(() => room.toLobby(room.players.get(guessers)), /läuft noch/);
+  room.toLobby(room.players.get(artists));
+  assert.equal(room.phase, 'lobby');
+  assert.equal(room.painted(job, ['img']), false);
+});
+
 test('only the chosen one of several pictures gets out', () => {
   const g = started({ pictures: 2 });
   const job = g.room.prompt(g.master(), 'qwertz', 1);

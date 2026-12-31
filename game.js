@@ -181,7 +181,8 @@ export class Room {
   }
 
   toLobby(player) {
-    if (this.phase !== 'over') throw new GameError('Das Spiel läuft noch.');
+    // On one computer nobody is left behind when the artists stop.
+    if (this.phase !== 'over' && !(player.shared && player.master)) throw new GameError('Das Spiel läuft noch.');
     if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
     this.phase = 'lobby';
     this.game = null;
