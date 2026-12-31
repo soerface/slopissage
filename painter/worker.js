@@ -94,7 +94,7 @@ async function obstacle() {
     await fetch(SD_URL, { signal: AbortSignal.timeout(5000) });
     return null;
   } catch {
-    return 'waiting for the image server';
+    return 'waiting for the image server (at the first start until the model is downloaded)';
   }
 }
 
