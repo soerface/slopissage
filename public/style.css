@@ -190,7 +190,10 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
   position: absolute; inset: 3px 4px auto; font-size: clamp(8px, 7.5cqi, 12px); line-height: 1.2;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft);
 }
-.marked .face { outline: 4px solid var(--gold); outline-offset: 1px; }
+.marked { z-index: 1; }
+.marked .face { outline: 6px solid #ffc42e; outline-offset: 0; }
+.card.marked.marked.marked.marked .face { box-shadow: 0 0 0 9px #17150f, 0 0 26px 10px #ffc42ecc; }
+.cards:not(.keyed) .marked .face { background: #ffe39a; }
 .flip {
   position: absolute; inset: auto 4px 4px; min-height: 0; height: 30%; padding: 0;
   font-size: clamp(9px, 9.5cqi, 15px); line-height: 1; font-weight: 650; background: var(--gold); border-color: var(--gold-dark);
@@ -350,7 +353,8 @@ dialog::backdrop { background: #000c; }
 .progress { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, 1fr); gap: 1vmin; background: #6b4c14; }
 .progress > * { min-width: 0; min-height: 0; aspect-ratio: auto; animation: none !important; }
 .progress .painting i { width: 11vmin; height: 11vmin; margin: 0; }
-.progress .queued i { opacity: .3; }
+.queued { font: 700 3rem/1 var(--serif); color: #2a241b40; }
+.progress .queued { font-size: 9vmin; }
 .covered {
   display: grid; place-content: center; color: var(--gold); font: 700 18vmin/1 var(--serif);
   background: repeating-linear-gradient(45deg, var(--wall) 0 2vmin, var(--wall-dark) 2vmin 4vmin);
@@ -375,7 +379,8 @@ dialog::backdrop { background: #000c; }
 [data-side=raten] .word { font-size: min(14.5cqi, 42cqb); }
 [data-side=raten] .word.medium { font-size: min(12.5cqi, 42cqb); }
 [data-side=raten] .word.long { font-size: min(10.5cqi, 42cqb); }
-[data-side=raten] .marked .face { outline-width: .9vmin; outline-offset: -.2vmin; }
+[data-side=raten] .marked .face { outline-width: 1vmin; }
+[data-side=raten] .card.marked.marked.marked.marked .face { box-shadow: 0 0 0 1.4vmin #17150f, 0 0 5vmin 2vmin #ffc42ecc; }
 
 #strip { grid-column: 1 / -1; min-width: 0; overflow: hidden; }
 #strip:empty { display: none; }
@@ -393,3 +398,4 @@ dialog::backdrop { background: #000c; }
   [data-side=raten][data-screen=lobby] main { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   [data-side=raten][data-screen=play] main { grid-template: 45% minmax(0, 1fr) auto / minmax(0, 1fr); }
 }
+[data-side=raten] .blank strong { font-size: 1.6em; }

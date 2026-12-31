@@ -214,7 +214,7 @@ export class Room {
 
   paint() {
     this.phase = 'painting';
-    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, options: this.lab, count: this.settings.pictures, done: 0 };
+    this.game.job = { id: newId(), prompt: this.game.clue.prompt, quality: this.settings.quality, options: this.lab, count: this.settings.pictures, images: [] };
     return this.game.job;
   }
 
@@ -358,7 +358,7 @@ export class Room {
       winner: g.winner,
       reason: g.reason,
       painting: g.job
-        ? { done: g.job.done, count: g.job.count }
+        ? { done: g.job.images.length, count: g.job.count }
         : this.phase === 'review' ? { done: g.clue.images.length, count: g.clue.images.length } : null,
       left: { red: this.left('red'), blue: this.left('blue') },
       cards: g.cards.map((c) => ({
@@ -371,7 +371,7 @@ export class Room {
       clue: g.clue && (published || ownClue)
         ? {
             image: g.clue.image,
-            images: ownClue && this.phase === 'review' ? g.clue.images : null,
+            images: ownClue ? (g.job?.images ?? g.clue.images) : null, // while painting: those done so far
             number: g.clue.number,
             guessesLeft: this.guessesLeft(),
             guessed: g.clue.guesses.length,

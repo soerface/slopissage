@@ -195,10 +195,13 @@ function screenLobby() {
 const chips = (guesses) => guesses.map((g) => `<span class="chip ${g.kind}">${esc(g.word)}</span>`).join('');
 const wordCount = (n) => plural(n, 'Wort', 'Wörter');
 
+/** A spinner only for the picture that is being painted right now, the next ones just have a number. */
+const unpainted = (i, done) => (i === done ? '<div class="blank painting"><i></i></div>' : `<div class="blank queued">${i + 1}</div>`);
+
 /** One cell per picture: a spinner until it is painted, then a covered picture. */
 function progressGrid({ done, count }) {
   const cells = Array.from({ length: count }, (_, i) => {
-    if (i >= done) return `<div class="blank painting ${i > done ? 'queued' : ''}"><i></i></div>`;
+    if (i >= done) return unpainted(i, done);
     return `<div class="covered ${i === done - 1 ? 'new' : ''}">?</div>`;
   });
   return `<div class="progress" data-count="${count}">${cells.join('')}</div>`;
@@ -218,8 +221,10 @@ function screenStage() {
     art = `<img src="/img/${c.image}" alt="Früherer Hinweis">
       <div class="caption"><b class="chip ${c.team}">${TEAM[c.team]}, ${wordCount(c.number)}</b> ${chips(c.guesses)}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}</div>`;
-  } else {
+  } else if (phase === 'painting') {
     art = '<div class="blank painting"><i></i></div>';
+  } else {
+    art = '<div class="blank"><strong>Hier hängt gleich Kunst</strong><span>Oder etwas in der Art.</span></div>';
   }
 
   let label;
@@ -555,6 +560,14 @@ function stage() {
   if (phase === 'clue') {
     if (myTurn && you.master) return promptForm(clue);
     return empty(`Team ${team} ist dran`, `${masterName} denkt sich einen Prompt aus.`) + takeOver;
+  }
+  if (phase === 'painting' && clue && game.painting.count > 1) {
+    const { done, count } = game.painting;
+    const cells = Array.from({ length: count }, (_, i) => clue.images[i]
+      ? `<button class="art" data-do="zoom" aria-label="Bild ${i + 1} vergrößern"><img src="/img/${clue.images[i]}" alt="Bild ${i + 1}"></button>`
+      : unpainted(i, done));
+    return `<div class="frame"><div class="picks">${cells.join('')}</div></div>
+      <div class="plaque"><h2>Die KI malt</h2><p>${done} von ${count} Bildern fertig. Gleich kannst du eins aussuchen.</p></div>`;
   }
   if (phase === 'painting') {
     return `<div class="frame"><div class="blank painting"><i></i><strong>Die KI malt</strong><span>${game.painting?.count > 1 ? `Bild ${game.painting.done + 1} von ${game.painting.count}` : 'Erwartet nicht zu viel.'}</span></div></div>`;

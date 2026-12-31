@@ -59,7 +59,7 @@ function closeRoom(room) {
 
 async function paintJob(room, job) {
   const options = job.options ?? LEVELS[job.quality];
-  const ids = [];
+  const ids = job.images;
   for (let i = 0; i < job.count; i++) {
     if (room.game?.job !== job) break; // the game was stopped
     try {
@@ -72,8 +72,7 @@ async function paintJob(room, job) {
       console.error('painting failed:', error.message, error.cause?.code ?? '');
       break; // go on with those that worked
     }
-    job.done++;
-    if (job.done < job.count) broadcast(room);
+    if (ids.length < job.count) broadcast(room);
   }
   if (ids.length) {
     if (!room.painted(job, ids)) return ids.forEach((id) => images.delete(id));

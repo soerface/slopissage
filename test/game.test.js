@@ -181,6 +181,10 @@ test('only the chosen one of several pictures gets out', () => {
   const g = started({ pictures: 2 });
   const job = g.room.prompt(g.master(), 'qwertz', 1);
   assert.equal(job.count, 2);
+  job.images.push('first');
+  assert.deepEqual(g.room.view(g.master()).game.clue.images, ['first']);
+  assert.deepEqual(g.room.view(g.guesser()).game.painting, { done: 1, count: 2 });
+  assert.ok(!JSON.stringify(g.room.view(g.guesser())).includes('first'));
   g.room.painted(job, ['first', 'second']);
   assert.equal(g.room.phase, 'review');
   assert.deepEqual(g.room.view(g.master()).game.clue.images, ['first', 'second']);
