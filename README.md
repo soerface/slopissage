@@ -1,82 +1,101 @@
 # Slopissage
 
-Ein Wortratespiel, bei dem der Hinweis ein schlechtes KI-Bild ist: Der Slopkünstler schreibt einen
-Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges, und das Team sieht nur das Bild und die
-Anzahl der gemeinten Wörter.
+**KI-Kunst zum Fremdschämen.** Ein Wortratespiel für 2 bis viele Leute, bei dem der Hinweis ein schlechtes
+KI-Bild ist: Der Slopkünstler schreibt einen Prompt, eine lokale Bild-KI malt daraus etwas Fragwürdiges,
+und die anderen sehen nur das Bild und die Anzahl der gemeinten Wörter.
 
-Zu zweit geht es auch: Einer promptet, einer rät, und nach jedem Zug deckt eine Kritikerin Karten auf.
-Sind ihre alle offen, bevor die eigenen gefunden sind, ist die Ausstellung geplatzt.
+Gespielt wird mit zwei Teams oder gemeinsam gegen die Kritikerin, jeder am eigenen Gerät oder alle
+zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 
-## Starten
+*In English: a party game in German where a bad local image AI paints the clues. The words on the table are
+also available in English.*
 
-    DEVICE=vulkan1 scripts/play.sh                # Spiel auf http://localhost:8765 und Bild-KI
-    HOST=0.0.0.0 DEVICE=vulkan1 scripts/play.sh   # auch für andere im Netzwerk
+## Selbst betreiben
 
-Braucht Node ab 22 und Nix. Beim ersten Mal wird das Modell geladen (2,3 GB, nach
-`~/.cache/slopissage`). Ohne Modell, mit Gekritzel statt KI: `npm run mock`.
+Mit [Docker](https://docs.docker.com/engine/install/) unter Linux und einer Grafikkarte, die Vulkan kann
+(AMD, Intel oder NVIDIA mit dem offenen Treiber, etwa 3 GB Grafikspeicher):
 
-Allein ausprobieren: Raum öffnen, dann besetzen Bots die freien Plätze:
+    curl -O https://raw.githubusercontent.com/soerface/slopissage/main/compose.yaml
+    docker compose up -d
 
-    node scripts/bots.js ABCD
+Dann <http://localhost:8765> öffnen, oder von anderen Geräten im Netzwerk die Adresse des Rechners. Beim
+ersten Start wird das Modell geladen (2,3 GB), so lange „hat das Atelier geschlossen“. Fortschritt und
+Fehler zeigt `docker compose logs -f painter`.
 
-Oder mehrere Tabs mit `?p=2`, `?p=3`, … öffnen, jeder ist dann eine eigene Person.
+**NVIDIA mit dem Treiber von NVIDIA:** Dafür braucht es das
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+und zusätzlich `compose.cuda.yaml` (noch ungetestet, Rückmeldungen willkommen):
 
-Tests: `npm test`.
+    docker compose -f compose.yaml -f compose.cuda.yaml up -d
 
-## An einem Rechner spielen
+**macOS und Windows:** Docker kommt dort nicht an die Grafikkarte. Deshalb läuft nur das Spiel im Container,
+und der Painter direkt auf dem Rechner. Er braucht [Node](https://nodejs.org) ab 22.2, dieses Repository, das
+[Modell](https://huggingface.co/gpustack/stable-diffusion-v2-1-turbo-GGUF) und `sd-server` aus den
+[Releases von stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp/releases):
 
-„An einem Rechner spielen“ auf der Startseite öffnet einen Raum für zwei Fenster desselben Browsers: das
-Ratefenster für den großen Bildschirm, und eins mit den Farben, vor dem beide Slopkünstler sitzen. Das
-Ratefenster zeigt nur an, die Slopkünstler klicken auch für ihr Team. Solange sie überlegen, laufen dort
-die bisherigen Bilder als Diashow.
+    PAINTER_TOKEN=geheim docker compose up -d game
+    sd-server -m stable-diffusion-v2-1-turbo-Q8_0.gguf --listen-port 7861
+    PAINTER_TOKEN=geheim npm run painter
 
-## Regeln
+### Spiel und Painter auf verschiedenen Rechnern
 
-Ausführlich auf der Startseite. Kurz: 25 Wörter, 9 für das Team, das anfängt, 8 für das andere, 7 neutrale, 1 schwarze
-Karte. Geraten werden darf bis zur Anzahl (1 bis 9) plus eins. Außerdem:
+Der Painter fragt beim Spiel nach Arbeit, nie umgekehrt. Er kann also zu Hause hinter jedem Router stehen
+und das Spiel auf einem kleinen Server ohne Grafikkarte. Auf beiden Seiten kommt dieselbe `compose.yaml`
+zum Einsatz, mit demselben Schlüssel in `.env` (siehe [.env.example](.env.example)):
 
-- Offene Wörter dürfen im Prompt stehen. In der Lobby lässt sich das verbieten, dann deutsch und englisch.
-- Die Prompts bleiben geheim und werden am Ende bei allen Bildern aufgelöst.
-- Einstellbar: wie schlecht die Bilder sind, wie viele es pro Prompt gibt (der Slopkünstler sucht eins
-  aus), und wie oft man neu prompten darf (normalerweise einmal).
-- Niemand kann ein laufendes Spiel abbrechen (außer beim Spielen an einem Rechner). Wer rausfliegt, kommt über den Link zurück auf den
-  eigenen Platz, auch auf einem anderen Gerät mit demselben Namen.
-- Verschwindet ein Slopkünstler, kann jemand aus dem Team übernehmen. Wer die Farben gesehen hat,
-  darf in der Runde nicht mehr raten.
+    # auf dem Server
+    docker compose up -d game
 
-## Aufbau
+    # auf dem Rechner mit Grafikkarte, mit GAME_URL=https://… in .env
+    docker compose up -d --no-deps painter
+
+Es dürfen auch mehrere Painter sein. Ist keiner da, sagt die Seite, dass das Atelier geschlossen hat.
+
+Auf einem öffentlichen Server gehört ein Reverse-Proxy mit HTTPS davor, und `TRUST_PROXY=1` in `.env`, damit
+die Limits pro Besucher zählen.
+
+### Statistik
+
+Mit `METRICS_PORT` liefert das Spiel auf einem eigenen Port Zahlen für [Prometheus](https://prometheus.io),
+der nicht öffentlich sein darf. Zum Beispiel, wie ausgelastet der Painter ist:
+
+    sum(rate(slopissage_painting_seconds_total[1h]))
+
+1 heißt, dass er ununterbrochen malt. Wie lange Bilder warten, steht in `slopissage_queue_seconds`, abgewiesene
+Anfragen in `slopissage_refused_total`.
+
+## Entwickeln
+
+    npm run mock                   # Spiel mit buntem Rauschen statt KI, ohne Abhängigkeiten
+    npm test
+    node scripts/bots.js ABCD      # Bots besetzen die freien Plätze eines Raums
+    DEVICE=vulkan1 scripts/play.sh # alles ohne Container, mit Nix
+
+Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 
 | Datei | Inhalt |
 | --- | --- |
 | `game.js` | Regeln, und in `Room.view`, was eine Person sehen darf |
-| `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume im Speicher |
-| `painter.js` | Prompt → Bild, Qualitätsstufen |
+| `server.js` | HTTP, Live-Updates (Server-Sent Events), Räume und Bilder, alles nur im Speicher |
+| `studio.js` | Warteschlange der Bilder und die Schnittstelle für Painter |
+| `limits.js`, `metrics.js`, `token.js`, `png.js` | Limits, Statistik, Schlüssel der Painter, Metadaten entfernen |
 | `words.js` | Wortliste deutsch/englisch |
-| `public/sounds.js` | Soundeffekte, im Browser erzeugt |
-| `public/` | Oberfläche, ohne Build-Schritt (`vendor/qrcode.mjs`: qrcode-generator 2.0.4, MIT) |
+| `public/` | Oberfläche, ohne Build-Schritt |
+| `painter/` | Worker, Bild-KI und Qualitätsstufen |
 
-Keine Abhängigkeiten. Räume überleben keinen Neustart des Servers.
-
-## Bildgenerierung
-
-Der Spielserver spricht die AUTOMATIC1111-API (`/sdapi/v1/txt2img`) unter `SD_URL`. Dahinter läuft
-SD-Turbo (8 Bit) auf [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp).
-
-Gemessen am 30.12.2026 auf dem Laptop (i7-12700H), ein Schritt, ohne Laden des Modells:
-
-| Gerät | 256 px | 512 px |
-| --- | --- | --- |
-| RTX 3050 Ti, offener Treiber (`vulkan1`) | 0,4 s | 2,3 s (erster Lauf) |
-| Intel Iris Xe (`vulkan0`) | 2,3 s (erster Lauf) | 8 s (erster Lauf) |
-| CPU | 35 s | 158 s |
-
-Die Qualitätsstufen stehen in `painter.js`: „Gut“ 512 px und 4 Schritte, „Mies“ (Standard) 448 px und
-2 Schritte, „Unterirdisch“ 384 px, 1 Schritt und CFG 2. Was die Parameter bewirken, bei gleichem Prompt
-und Seed:
+Das Modell ist für 512 px, 1 bis 4 Schritte und einen CFG-Wert von 1 gemacht. Je weiter weg davon, desto
+schlechter die Bilder, und genau das nutzen die Qualitätsstufen in `painter/worker.js`. Verschiedene Werte bei
+gleichem Prompt und Seed:
 
 ![Vergleich der Parameter](docs/bildparameter.jpg)
 
-Die Server schreiben den Prompt in die Metadaten der PNGs; `painter.js` entfernt sie.
+## Mitmachen
 
-Lizenz: SD-Turbo steht unter Stability AIs eigener Lizenz, siehe
-[Modellseite](https://huggingface.co/stabilityai/sd-turbo). Vor einem öffentlichen Betrieb prüfen.
+Fehler und Ideen gern als [Issue](https://github.com/soerface/slopissage/issues). Dieses Repository ist ein
+Spiegel, Pull Requests werden hier nicht angenommen.
+
+## Lizenz
+
+[MIT](LICENSE). Die Bilder malt SD-Turbo, **Powered by Stability AI**. Das Modell steht unter der
+[Stability AI Community License](LICENSES/stability-ai-community.md) und wird erst beim Start geladen. Wer
+Slopissage betreibt, nutzt es unter dieser Lizenz. Einzelheiten und weitere Lizenzen stehen in [NOTICE](NOTICE).

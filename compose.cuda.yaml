@@ -1,0 +1,16 @@
+# For NVIDIA's own driver, with the NVIDIA Container Toolkit:
+#   docker compose -f compose.yaml -f compose.cuda.yaml up -d
+services:
+  painter:
+    image: ghcr.io/soerface/slopissage-painter:cuda
+    build:
+      args:
+        SD_IMAGE: ghcr.io/leejet/stable-diffusion.cpp:master-cuda
+    devices: !reset []
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

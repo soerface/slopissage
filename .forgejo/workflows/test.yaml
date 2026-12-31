@@ -1,0 +1,9 @@
+# Without a workflow here, Forgejo would run those in .github/.
+name: test
+on: push
+jobs:
+  test:
+    runs-on: docker
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm test

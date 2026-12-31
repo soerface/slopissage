@@ -1,0 +1,20 @@
+Slopissage is licensed under the MIT License, see LICENSE.
+
+Powered by Stability AI. The painter downloads the model SD-Turbo when it starts for the first time.
+It is not part of this repository or of the container images:
+
+  This Stability AI Model is licensed under the Stability AI Community License, Copyright ©
+  Stability AI Ltd. All Rights Reserved
+
+  License: LICENSES/stability-ai-community.md
+  Acceptable use policy: https://stability.ai/use-policy
+  Modified by others: quantized to 8 bits in the GGUF format,
+  https://huggingface.co/gpustack/stable-diffusion-v2-1-turbo-GGUF
+
+Whoever runs Slopissage uses the model under that license. Commercial use needs a registration with
+Stability AI.
+
+Other software:
+
+  stable-diffusion.cpp, in the painter image, MIT License: LICENSES/stable-diffusion.cpp.txt
+  qrcode-generator, in public/vendor/, MIT License: LICENSES/qrcode-generator.txt

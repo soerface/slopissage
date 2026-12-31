@@ -1,0 +1,72 @@
+# Publishes the container images. The repository is a mirror, see README.md.
+name: images
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: slopissage-game
+            file: Dockerfile
+            platforms: linux/amd64,linux/arm64
+          - image: slopissage-painter
+            file: painter/Dockerfile
+            platforms: linux/amd64
+          - image: slopissage-painter
+            file: painter/Dockerfile
+            platforms: linux/amd64
+            variant: cuda
+            args: SD_IMAGE=ghcr.io/leejet/stable-diffusion.cpp:master-cuda
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=${{ matrix.variant || 'latest' }}
+            type=sha,format=long,prefix=${{ matrix.variant && format('{0}-', matrix.variant) }}
+            type=semver,pattern={{version}},prefix=${{ matrix.variant && format('{0}-', matrix.variant) }}
+          labels: |
+            org.opencontainers.image.licenses=MIT
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.file }}
+          platforms: ${{ matrix.platforms }}
+          build-args: ${{ matrix.args }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.variant }}
+          cache-to: type=gha,scope=${{ matrix.image }}-${{ matrix.variant }}

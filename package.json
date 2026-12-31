@@ -1,12 +1,14 @@
 {
   "name": "slopissage",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=22.2" },
   "scripts": {
     "start": "node server.js",
-    "mock": "PAINTER=mock node server.js",
+    "painter": "node painter/worker.js",
+    "mock": "scripts/mock.sh",
     "bots": "node scripts/bots.js",
     "test": "node --test"
   }

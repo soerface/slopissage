@@ -1,0 +1,40 @@
+# docker compose up -d, then open http://localhost:8765
+#
+# Both services can also run on different computers, see README.md.
+services:
+  game:
+    image: ghcr.io/soerface/slopissage-game:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${GAME_PORT:-8765}:8765"
+    environment:
+      PAINTER_TOKEN: ${PAINTER_TOKEN:-}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    volumes:
+      - shared:/shared
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  painter:
+    image: ghcr.io/soerface/slopissage-painter:latest
+    build:
+      context: .
+      dockerfile: painter/Dockerfile
+    restart: unless-stopped
+    environment:
+      GAME_URL: ${GAME_URL:-http://game:8765}
+      PAINTER_TOKEN: ${PAINTER_TOKEN:-}
+      DEVICE: ${DEVICE:-}
+      ONLY_ON_AC: ${ONLY_ON_AC:-}
+    devices:
+      - /dev/dri
+    volumes:
+      - shared:/shared:ro
+      - models:/models
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  shared:
+  models:

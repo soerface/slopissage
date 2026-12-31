@@ -1,13 +1,20 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { GameError, Room } from './game.js';
-import { LEVELS, paint } from './painter.js';
+import { Limit, clientKey } from './limits.js';
+import { Metrics } from './metrics.js';
+import { Studio } from './studio.js';
+import { painterToken } from './token.js';
 
 const HOST = process.env.HOST ?? '127.0.0.1';
 const PORT = Number(process.env.PORT ?? 8765);
 const ROOM_LIFETIME = 12 * 60 * 60 * 1000;
 const MAX_ROOMS = 500;
+const MAX_STREAMS = 100; // per client; a party behind one router counts as one
+const MAX_PICTURE = 3_000_000;
+const IMAGE_MEMORY = Number(process.env.IMAGE_MEMORY_MB ?? 256) * 1_000_000;
+const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const CRITIC_DELAY = Number(process.env.CRITIC_DELAY ?? 2200);
 
 const FILES = {
@@ -19,9 +26,43 @@ const FILES = {
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
 };
 
+const HEADERS = {
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
+
 const rooms = new Map(); // code -> Room
 const streams = new Map(); // code -> Map(response -> player)
-const images = new Map(); // id -> { type, data, code }
+const images = new Map(); // id -> { type, data, code }, oldest first
+let imageBytes = 0;
+
+const metrics = new Metrics();
+const studio = new Studio(metrics);
+const TOKEN = painterToken({ create: true });
+
+const HOUR = 60 * 60 * 1000;
+const limits = {
+  rooms: new Limit(30, HOUR),
+  joins: new Limit(60, HOUR / 6),
+  requests: new Limit(600, HOUR / 60),
+};
+const streamsOf = new Map(); // client -> number of open streams
+
+class Refused extends GameError {}
+
+function allow(limit, client) {
+  if (limits[limit].take(client)) return;
+  metrics.refused.add(1, { limit });
+  throw new Refused('Das war etwas viel auf einmal. Versuch es später noch einmal.');
+}
+
+metrics.gauge('slopissage_painter_online', 'Is a painter there?', () => studio.open);
+metrics.gauge('slopissage_painting', 'Pictures being painted right now.', () => studio.active.size);
+metrics.gauge('slopissage_queue_length', 'Pictures waiting for a painter.', () => studio.queue.length);
+metrics.gauge('slopissage_rooms', 'Open rooms.', () => rooms.size);
+metrics.gauge('slopissage_connections', 'Connected windows.', () => [...streams.values()].reduce((sum, s) => sum + s.size, 0));
+metrics.gauge('slopissage_image_bytes', 'Memory used by pictures.', () => imageBytes);
 
 function newRoom() {
   if (rooms.size >= MAX_ROOMS) throw new GameError('Gerade sind zu viele Räume offen.');
@@ -32,17 +73,32 @@ function newRoom() {
   const room = new Room(code);
   rooms.set(code, room);
   streams.set(code, new Map());
+  metrics.rooms.add(1);
   return room;
 }
 
 function broadcast(room) {
-  for (const [res, player] of streams.get(room.code) ?? []) send(res, 'state', room.view(player));
+  for (const [res, player] of streams.get(room.code) ?? []) send(res, 'state', { ...room.view(player), open: studio.open });
 }
 
 const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
+function keepImage(id, image) {
+  images.set(id, image);
+  imageBytes += image.data.length;
+  for (const old of images.keys()) {
+    if (imageBytes <= IMAGE_MEMORY) break;
+    dropImage(old);
+  }
+}
+
+function dropImage(id) {
+  imageBytes -= images.get(id)?.data.length ?? 0;
+  images.delete(id);
+}
+
 function dropImages(room) {
-  for (const [id, image] of images) if (image.code === room.code) images.delete(id);
+  for (const [id, image] of images) if (image.code === room.code) dropImage(id);
 }
 
 /** Lets the critic uncover her cards one by one, slowly enough to be seen. */
@@ -75,18 +131,18 @@ async function paintJob(room, job) {
   for (let i = 0; i < job.count; i++) {
     if (room.game?.job !== job) break; // the game was stopped
     try {
-      const picture = await paint(job.prompt, LEVELS[job.quality]);
+      const picture = await studio.paint(job.prompt, job.quality, () => room.game?.job === job);
       const id = randomBytes(16).toString('base64url');
-      images.set(id, { ...picture, code: room.code });
+      keepImage(id, { ...picture, code: room.code });
       ids.push(id);
     } catch (error) {
-      console.error('painting failed:', error.message, error.cause?.code ?? '');
+      console.error('no picture:', error.message);
       break; // go on with those that worked
     }
     if (ids.length < job.count) broadcast(room);
   }
   if (ids.length) {
-    if (!room.painted(job, ids)) return ids.forEach((id) => images.delete(id));
+    if (!room.painted(job, ids)) return ids.forEach(dropImage);
   } else {
     if (!room.paintFailed(job)) return;
     for (const [res, player] of streams.get(room.code) ?? []) {
@@ -106,12 +162,27 @@ const ACTIONS = {
   start: (room, player) => {
     room.mayManage(player);
     room.start();
+    metrics.games.add(1, { mode: room.game.duo ? 'duo' : 'teams', local: room.local });
     dropImages(room);
   },
   lobby: (room, player) => room.toLobby(player),
-  prompt: (room, player, { prompt, number }) => void paintJob(room, room.prompt(player, prompt, number)),
+  prompt: (room, player, { prompt, number }) => {
+    if (!studio.open) throw new GameError('Das Atelier hat gerade geschlossen, niemand kann malen.');
+    if (studio.full) {
+      metrics.refused.add(1, { limit: 'queue' });
+      throw new GameError('Im Atelier ist gerade zu viel los. Versuch es in einer Minute noch einmal.');
+    }
+    const unused = room.game?.clue?.images ?? []; // of the attempt before
+    const job = room.prompt(player, prompt, number);
+    unused.forEach(dropImage);
+    paintJob(room, job);
+  },
   reroll: (room, player) => room.reroll(player),
-  show: (room, player, { picture }) => room.show(player, picture),
+  show: (room, player, { picture }) => {
+    room.show(player, picture);
+    const { image, images: all } = room.game.clue;
+    all.filter((id) => id !== image).forEach(dropImage);
+  },
   mark: (room, player, { card }) => room.mark(player, card),
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),
@@ -121,12 +192,19 @@ const ACTIONS = {
   },
 };
 
-async function readJson(req) {
-  let body = '';
-  for await (const chunk of req.setEncoding('utf8')) {
-    body += chunk;
-    if (body.length > 10_000) throw new GameError('Zu viele Daten.');
+async function readBody(req, max) {
+  const chunks = [];
+  let length = 0;
+  for await (const chunk of req) {
+    length += chunk.length;
+    if (length > max) throw new GameError('Zu viele Daten.');
+    chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
+
+async function readJson(req) {
+  const body = await readBody(req, 10_000);
   try {
     const data = JSON.parse(body);
     if (data && typeof data === 'object') return data;
@@ -139,7 +217,13 @@ function reply(res, status, data, type = 'application/json') {
   res.end(type === 'application/json' ? JSON.stringify(data) : data);
 }
 
-function listen(req, res, room, player) {
+function listen(res, room, player, client) {
+  const open = streamsOf.get(client) ?? 0;
+  if (open >= MAX_STREAMS) {
+    metrics.refused.add(1, { limit: 'streams' });
+    return reply(res, 429, { error: 'Zu viele offene Fenster.' });
+  }
+  streamsOf.set(client, open + 1);
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', 'x-accel-buffering': 'no' });
   const listeners = streams.get(room.code);
   listeners.set(res, player);
@@ -147,14 +231,44 @@ function listen(req, res, room, player) {
   broadcast(room);
   res.on('close', () => {
     listeners.delete(res);
+    if (streamsOf.get(client) > 1) streamsOf.set(client, streamsOf.get(client) - 1);
+    else streamsOf.delete(client);
     player.online--;
     broadcast(room);
   });
 }
 
+const sha256 = (text) => createHash('sha256').update(text).digest();
+
+/** The painters' side, see studio.js. */
+async function handlePainter(req, res, path) {
+  if (!timingSafeEqual(sha256(req.headers.authorization ?? ''), sha256(`Bearer ${TOKEN}`))) {
+    return reply(res, 401, { error: 'wrong token' });
+  }
+  if (req.method === 'GET' && path === '/api/painter/next') {
+    const gone = new AbortController();
+    res.on('close', () => gone.abort());
+    const job = await studio.next(gone.signal);
+    if (job) return reply(res, 200, job);
+    res.writeHead(204);
+    return res.end();
+  }
+  const id = path.match(/^\/api\/painter\/jobs\/([\w-]+)$/)?.[1];
+  if (req.method === 'POST' && id) {
+    const body = await readBody(req, MAX_PICTURE);
+    return reply(res, 200, { wanted: studio.deliver(id, req.headers['content-type'] === 'image/png' ? body : null) });
+  }
+  return reply(res, 404, { error: 'not found' });
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname;
+  for (const [name, value] of Object.entries(HEADERS)) res.setHeader(name, value);
+  if (path.startsWith('/api/painter/')) return handlePainter(req, res, path);
+
+  const client = clientKey(req, TRUST_PROXY);
+  if (path.startsWith('/api/')) allow('requests', client);
 
   if (req.method === 'GET' && Object.hasOwn(FILES, path)) {
     const [file, type] = FILES[path];
@@ -166,7 +280,9 @@ async function handle(req, res) {
     res.writeHead(200, { 'content-type': image.type, 'cache-control': 'private, max-age=86400, immutable' });
     return res.end(image.data);
   }
+  if (req.method === 'GET' && path === '/api/status') return reply(res, 200, { open: studio.open });
   if (req.method === 'POST' && path === '/api/rooms') {
+    allow('rooms', client);
     const { name, local } = await readJson(req);
     if (local === true) {
       const room = newRoom();
@@ -180,6 +296,7 @@ async function handle(req, res) {
 
   const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act)$/);
   if (!match) return reply(res, 404, { error: 'Nicht gefunden.' });
+  if (match[2] === 'join') allow('joins', client); // also for wrong codes, so that nobody can try them all
   const room = rooms.get(match[1]);
   if (!room) return reply(res, 404, { error: 'Diesen Raum gibt es nicht (mehr).' });
   room.touched = Date.now();
@@ -192,7 +309,7 @@ async function handle(req, res) {
   if (match[2] === 'events' && req.method === 'GET') {
     const player = room.players.get(url.searchParams.get('token'));
     if (!player) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
-    return listen(req, res, room, player);
+    return listen(res, room, player, client);
   }
   if (match[2] === 'act' && req.method === 'POST') {
     const { token, type, ...args } = await readJson(req);
@@ -211,7 +328,7 @@ const server = createServer((req, res) => {
   handle(req, res).catch((error) => {
     const expected = error instanceof GameError;
     if (!expected) console.error(error);
-    if (!res.headersSent) reply(res, expected ? 400 : 500, { error: expected ? error.message : 'Da ist etwas kaputtgegangen.' });
+    if (!res.headersSent) reply(res, error instanceof Refused ? 429 : expected ? 400 : 500, { error: expected ? error.message : 'Da ist etwas kaputtgegangen.' });
     else res.end();
   });
 });
@@ -228,5 +345,23 @@ setInterval(() => {
     streams.delete(code);
   }
 }, 60_000).unref();
+
+let wasOpen = studio.open;
+setInterval(() => {
+  if (studio.open === wasOpen) return;
+  wasOpen = studio.open;
+  console.log(wasOpen ? 'a painter is here' : 'no painter any more');
+  for (const room of rooms.values()) broadcast(room);
+}, 1000).unref();
+
+// On a port of its own, which must not be public.
+if (process.env.METRICS_PORT) {
+  createServer((req, res) => reply(res, 200, metrics.text(), 'text/plain; version=0.0.4')).listen(
+    Number(process.env.METRICS_PORT),
+    process.env.METRICS_HOST ?? HOST,
+  );
+}
+
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => process.exit(0));
 
 server.listen(PORT, HOST, () => console.log(`http://${HOST}:${server.address().port}`));

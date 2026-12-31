@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Starts the image server and the game together. Options as in image-server.sh, plus HOST for the
-# game (0.0.0.0 to let others on the network play) and GAME_PORT (default 8765).
+# Runs everything without containers, with sd-server from Nix. Options as in painter/image-server.sh,
+# plus HOST for the game (0.0.0.0 to let others on the network play) and PORT (default 8765).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-scripts/image-server.sh &
-trap 'kill $! 2>/dev/null' EXIT
-SD_URL="http://127.0.0.1:${PORT:-7861}" PORT="${GAME_PORT:-8765}" node server.js
+unset LD_LIBRARY_PATH
+SD_SERVER=$(nix build --no-link --print-out-paths nixpkgs#stable-diffusion-cpp-vulkan)/bin/sd-server
+export SD_SERVER
+
+node server.js &
+trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
+trap 'exit 0' INT TERM
+until [ -f "${TOKEN_FILE:-.painter-token}" ] || [ -n "${PAINTER_TOKEN:-}" ]; do sleep 0.2; done
+GAME_URL="http://127.0.0.1:${PORT:-8765}" painter/start.sh &
+wait -n

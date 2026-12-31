@@ -364,6 +364,19 @@ function render(before) {
   }
 }
 
+// The pictures are painted on a computer that isn't always on.
+const CLOSED = '<p class="closed"><b>Das Atelier hat geschlossen.</b> Gerade ist kein Rechner da, der malen kann. Schaut später noch einmal vorbei.</p>';
+let studioOpen = true;
+
+async function askStudio() {
+  try {
+    studioOpen = (await (await fetch('/api/status')).json()).open;
+  } catch {
+    return;
+  }
+  if (!state) render();
+}
+
 function topBar() {
   const { game, code, you } = state;
   const role = you.shared ? 'Slopkünstler' : !you.team ? 'schaut zu' : you.master ? (state.duo ? 'Slopkünstler' : `Slopkünstler ${TEAM[you.team]}`) : state.duo ? 'rät' : `Team ${TEAM[you.team]}`;
@@ -382,7 +395,8 @@ function topBar() {
         : game ? '<button class="quiet" data-do="stop">Spiel beenden</button>'
         : '<button class="quiet" data-do="quit">Slopissage beenden</button>'}
     </header>
-    <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>`;
+    <p class="lost">Verbindung unterbrochen, ich versuche es weiter.</p>
+    ${state.open ? '' : CLOSED}`;
 }
 
 const MODE_ART = {
@@ -401,6 +415,7 @@ function home() {
   const nameField = `<label>Dein Name <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>`;
   return `
     <div class="home ${invited ? '' : 'wide'}">
+      ${studioOpen ? '' : CLOSED}
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>KI-Kunst zum Fremdschämen</p></div></div>
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? 'Zurück zum Spiel an diesem Rechner' : `Zurück in Raum ${last}`}</button>` : ''}
       ${invited ? `<form class="plaque" data-form="join">${nameField}
@@ -454,6 +469,7 @@ function home() {
         <p>In der Lobby legt ihr fest, wie schlecht die KI malt, wie viele Bilder sie pro Prompt liefert, ob man neu prompten
           darf und ob Wörter vom Tisch im Prompt stehen dürfen.</p>
       </details>
+      <footer>Von <a href="https://soerface.de">soerface</a> · <a href="https://github.com/soerface/slopissage">Quellcode auf GitHub</a> · Powered by Stability AI</footer>
     </div>`;
 }
 
@@ -777,7 +793,10 @@ function open() {
   const code = roomInUrl();
   const token = code && localStorage.getItem(tokenKey(code));
   if (token) connect(code, token);
-  else render();
+  else {
+    render();
+    askStudio();
+  }
 }
 
 addEventListener('hashchange', () => {
