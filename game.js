@@ -12,8 +12,8 @@ export class GameError extends Error {
   }
 }
 
-export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true, showCode: true };
-const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true], showCode: [false, true] };
+export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 4, rerolls: 1, openWords: true, showCode: true };
+const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 2], openWords: [false, true], showCode: [false, true] };
 
 /** How many cards the critic uncovers after turn number `round`, from 0 on. */
 const CRITIC = { mild: () => 1, strict: (round) => 1 + (round % 2), brutal: () => 2 };

@@ -703,7 +703,7 @@ const SETTINGS = {
   critic: ['Kritikerin', [['mild', 'Gnädig'], ['strict', 'Streng'], ['brutal', 'Gnadenlos']]],
   quality: ['Bildqualität', [['good', 'Gut'], ['bad', 'Mies'], ['worst', 'Unterirdisch']]],
   pictures: ['Bilder pro Prompt', [[1, '1'], [2, '2'], [4, '4']]],
-  rerolls: ['Neu prompten, wenn nichts taugt', [[0, 'Nie'], [1, '1-mal'], [3, '3-mal']]],
+  rerolls: ['Neu prompten, wenn nichts taugt', [[0, 'Nie'], [1, '1-mal'], [2, '2-mal']]],
   openWords: ['Offene Wörter im Prompt', [[true, 'Erlaubt'], [false, 'Verboten']]],
   lang: ['Wörter|Einstellung', [['de', 'Deutsch'], ['en', 'Englisch']]],
   showCode: ['QR-Code auf der Leinwand', [[true, 'Zeigen'], [false, 'Verbergen']]],

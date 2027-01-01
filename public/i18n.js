@@ -336,7 +336,7 @@ export const EN = {
   'Neu prompten, wenn nichts taugt': 'Prompt again if nothing is any good',
   'Nie': 'Never',
   '1-mal': 'Once',
-  '3-mal': '3 times',
+  '2-mal': 'Twice',
   'Offene Wörter im Prompt': 'Open words in the prompt',
   'Erlaubt': 'Allowed',
   'Verboten': 'Forbidden',
