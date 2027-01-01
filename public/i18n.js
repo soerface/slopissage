@@ -165,11 +165,11 @@ export const EN = {
   'Bisherige Werke': 'Works so far',
 
   // the Slopkünstler's workspace
-  'Nicht mehr merken': 'Forget it again',
-  'Fürs Ende merken': 'Save for the end',
+  'Gefällt mir nicht mehr': "I don't like it any more",
+  'Gefällt mir, am Ende zeigen': 'I like it, show it at the end',
   'Fürs Ende gemerkt': 'Saved for the end',
   'Eure Lieblingswerke': 'Your favourite works',
-  'Auch alle anderen können Bildern einen Stern geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.': 'Everyone else can give pictures a star, too. At the end you see your favourite works, the most popular ones first.',
+  'Auch alle anderen können Bildern ein Herz geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.': 'Everyone else can give pictures a heart, too. At the end you see your favourite works, the most popular ones first.',
   'Nie gezeigt': 'Never shown',
   'Noch nicht gezeigt': 'Not shown yet',
   'Mehr als {max} Bilder könnt ihr nicht merken.': "You can't save more than {max} pictures.",
@@ -186,7 +186,7 @@ export const EN = {
   'Team {team} bereitet vor': 'Team {team} is preparing',
   'Team {team} arbeitet vor': 'Team {team} is working ahead',
   'Ihr seid noch nicht dran, aber du kannst schon vorarbeiten.': "It isn't your turn yet, but you can work ahead.",
-  'Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Stern Bilder fürs Ende merken, auch solche, die nie gezeigt werden.': 'Meanwhile the other slop artist can work ahead. Both see what the other one prompts and has painted, and can save pictures for the end with the star, even some that are never shown.',
+  'Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Herz Bilder fürs Ende merken, auch solche, die nie gezeigt werden.': 'Meanwhile the other slop artist can work ahead. Both see what the other one prompts and has painted, and can save pictures for the end with the heart, even some that are never shown.',
 
   // guessing and prompting
   'Klick hier an, was gerufen wird, und deck es auf.': 'Click on what is called out, and uncover it.',

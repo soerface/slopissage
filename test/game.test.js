@@ -495,7 +495,7 @@ test('the end of the game ends the work on the next clue', () => {
   assert.equal(g.room.painted(job, ['c']), false);
 });
 
-test('pictures with a star are shown to everyone at the end, also those that nobody has seen', () => {
+test('pictures with a heart are shown to everyone at the end, also those that nobody has seen', () => {
   const g = started({ rerolls: 1 });
   const artist = g.master();
   const job = g.room.prompt(artist, 'masterpiece', 1);
@@ -509,15 +509,15 @@ test('pictures with a star are shown to everyone at the end, also those that nob
   assert.deepEqual([...g.room.imagesInUse()].sort(), ['a', 'b']);
   assert.deepEqual(g.room.view(g.guesser()).game.saved, []);
   assert.ok(!JSON.stringify(g.room.view(g.watcher)).includes('masterpiece'));
-  const star = { image: 'a', team: artist.team, prompt: 'masterpiece', stars: 1, by: [artist.name], mine: false };
-  assert.deepEqual(g.room.view(otherArtist(g)).game.saved, [star]);
+  const liked = { image: 'a', team: artist.team, prompt: 'masterpiece', hearts: 1, by: [artist.name], mine: false };
+  assert.deepEqual(g.room.view(otherArtist(g)).game.saved, [liked]);
   g.room.reveal(g.guesser(), g.find('black'));
-  assert.deepEqual(g.room.view(g.watcher).game.saved, [star]);
+  assert.deepEqual(g.room.view(g.watcher).game.saved, [liked]);
   g.room.toLobby(g.p.red);
   assert.equal(g.room.imagesInUse().size, 0);
 });
 
-test('guessers and watchers give stars to what they have seen, and to nothing else', () => {
+test('guessers and watchers give hearts to what they have seen, and to nothing else', () => {
   const g = started({ rerolls: 1, pictures: 2 });
   const artist = g.master();
   const guesser = g.guesser();
@@ -529,18 +529,18 @@ test('guessers and watchers give stars to what they have seen, and to nothing el
   g.room.save(guesser, 'a');
   g.room.save(g.watcher, 'a');
   const [seen, ...more] = g.room.view(guesser).game.saved;
-  assert.deepEqual([seen.stars, seen.by.sort(), seen.mine, seen.prompt, more], [2, [guesser.name, 'watcher'].sort(), true, null, []]);
+  assert.deepEqual([seen.hearts, seen.by.sort(), seen.mine, seen.prompt, more], [2, [guesser.name, 'watcher'].sort(), true, null, []]);
   g.room.save(guesser, 'a');
-  assert.equal(g.room.view(guesser).game.saved[0].stars, 1);
+  assert.equal(g.room.view(guesser).game.saved[0].hearts, 1);
 
   g.room.reveal(guesser, g.find('black'));
   g.room.save(guesser, 'b'); // now everyone knows it
   g.room.save(artist, 'b');
   g.room.save(guesser, 'b');
-  assert.equal(g.room.view(g.watcher).game.saved.find((s) => s.image === 'b').stars, 0); // stays while others look at it
+  assert.equal(g.room.view(g.watcher).game.saved.find((s) => s.image === 'b').hearts, 0); // stays while others look at it
 });
 
-test('the window on the big screen gives no stars', () => {
+test('the window on the big screen gives no hearts', () => {
   const room = new Room('TEST');
   const { artists, guessers } = room.makeLocal();
   room.start();

@@ -319,9 +319,9 @@ function progressGrid({ done, count }) {
 const unseen = () => (state.phase === 'over' ? state.game.saved.filter((s) => !state.game.history.some((c) => c.image === s.image)) : []);
 
 /** Who likes a picture, for the big screen. */
-function starLine(image) {
-  const { stars, by } = state.game.saved.find((s) => s.image === image) ?? {};
-  return stars ? `<span class="fans">★ ${by.length ? by.map(esc).join(', ') : stars}</span>` : '';
+function heartLine(image) {
+  const { hearts, by } = state.game.saved.find((s) => s.image === image) ?? {};
+  return hearts ? `<span class="fans">${HEART} ${by.length ? by.map(esc).join(', ') : hearts}</span>` : '';
 }
 
 function screenStage() {
@@ -338,7 +338,7 @@ function screenStage() {
     const c = past[slide % past.length];
     art = `<img src="/img/${c.image}" alt="${t('Früherer Hinweis')}">
       <div class="caption"><b class="chip ${c.team}">${c.guesses ? clueTitle(c) : t('Nie gezeigt')}</b> ${chips(c.guesses ?? [])}
-        ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}${starLine(c.image)}</div>`;
+        ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}${heartLine(c.image)}</div>`;
   } else if (phase === 'painting') {
     art = '<div class="blank painting"><i></i></div>'; } else { art = `<div class="blank"><strong>${t('Hier hängt gleich Kunst')}</strong><span>${t('Oder etwas in der Art.')}</span></div>`;
   }
@@ -547,8 +547,8 @@ function home() {
           <li>${t('Das Team sieht nur das Bild und die Anzahl, nicht den Prompt, und deckt nacheinander Karten auf. Eine muss es sein, höchstens eine mehr als die Anzahl.')}</li>
           <li>${t('Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.')}</li>
         </ol>
-        <p>${t('Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Stern Bilder fürs Ende merken, auch solche, die nie gezeigt werden.')}</p>
-        <p>${t('Auch alle anderen können Bildern einen Stern geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.')}</p>
+        <p>${t('Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Herz Bilder fürs Ende merken, auch solche, die nie gezeigt werden.')}</p>
+        <p>${t('Auch alle anderen können Bildern ein Herz geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.')}</p>
         <h3>${t('Das Ende')}</h3>
         <p>${t('Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort. Danach werden alle Prompts verraten.')}</p>
         <h3>${t('Zu zweit')}</h3>
@@ -626,15 +626,17 @@ function lobby() {
     </div>`;
 }
 
-/** A picture to enlarge, or to choose if it has a `pick`. Everyone can give it a star. */
+const HEART = '<svg class="heart-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A4.9 4.9 0 0 1 12 6.5a4.9 4.9 0 0 1 9.5 1.8c0 3.700-2.5 7.2-9.5 12.2z"/></svg>';
+
+/** A picture to enlarge, or to choose if it has a `pick`. Everyone can give it a heart. */
 function pic(id, label, pick) {
   const image = `<img src="/img/${id}" alt="${label}">`;
   const button = pick === undefined
     ? `<button class="art" data-do="zoom" aria-label="${t('Bild vergrößern')}">${image}</button>`
     : `<button class="art" data-do="choose" data-pick="${pick}">${image}</button>`;
-  const { stars, mine, by } = state.game.saved.find((s) => s.image === id) ?? { stars: 0, mine: false, by: [] };
-  const title = [mine ? t('Nicht mehr merken') : t('Fürs Ende merken'), by.map(esc).join(', ')].filter(Boolean).join(' · ');
-  return `<div class="pic">${button}<button class="star ${stars ? 'some' : ''}" data-do="save" data-image="${id}" aria-pressed="${mine}" aria-label="${title}" title="${title}">${mine ? '★' : '☆'}${stars > 1 || (stars && !mine) ? `<small>${stars}</small>` : ''}</button></div>`;
+  const { hearts, mine, by } = state.game.saved.find((s) => s.image === id) ?? { hearts: 0, mine: false, by: [] };
+  const title = [mine ? t('Gefällt mir nicht mehr') : t('Gefällt mir, am Ende zeigen'), by.map(esc).join(', ')].filter(Boolean).join(' · ');
+  return `<div class="pic">${button}<button class="heart ${hearts ? 'some' : ''}" data-do="save" data-image="${id}" aria-pressed="${mine}" aria-label="${title}" title="${title}">${HEART}${hearts > 1 || (hearts && !mine) ? `<small>${hearts}</small>` : ''}</button></div>`;
 }
 
 const picture = (id) => `<div class="frame">${pic(id, t('Der gemalte Hinweis'))}</div>`;
@@ -840,7 +842,7 @@ function below() {
     .map((p) => person(p).replace('</li>', p.master ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
-  const fans = (c) => (c.stars ? `<span class="fans">★ ${c.by.length ? c.by.map(esc).join(', ') : c.stars}</span>` : '');
+  const fans = (c) => (c.hearts ? `<span class="fans">${HEART} ${c.by.length ? c.by.map(esc).join(', ') : c.hearts}</span>` : '');
   const figure = (c, title) => `
     <figure class="${c.team}">
       ${pic(c.image, t('Früherer Hinweis'))}
@@ -850,7 +852,7 @@ function below() {
     </figure>`;
   const gallery = past.map((c) => figure(c, clueTitle(c))).reverse().join('');
   // While playing, everyone else has just seen theirs among the past pictures.
-  const favorites = phase === 'over' ? [...game.saved].sort((a, b) => b.stars - a.stars) : you.master ? game.saved : [];
+  const favorites = phase === 'over' ? [...game.saved].sort((a, b) => b.hearts - a.hearts) : you.master ? game.saved : [];
   const saved = favorites.map((c) => {
     const shown = game.history.find((h) => h.image === c.image);
     return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'));

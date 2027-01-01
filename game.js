@@ -468,8 +468,8 @@ export class Room {
   // --- pictures to remember ---
 
   /**
-   * Gives a picture the player's star, or takes it back. At the end everyone sees the pictures with
-   * stars. The Slopkünstler can also give them to pictures that nobody else has seen.
+   * Gives a picture the player's heart, or takes it back. At the end everyone sees the pictures with
+   * hearts. The Slopkünstler can also give them to pictures that nobody else has seen.
    */
   save(player, image) {
     if (player.shared && !player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
@@ -689,7 +689,7 @@ export class Room {
         image,
         team: entry.team,
         prompt: over || player.master ? entry.prompt : null,
-        stars: entry.by.size,
+        hearts: entry.by.size,
         by: [...entry.by].map((id) => names.get(id)).filter(Boolean),
         mine: entry.by.has(player.id),
       })),
