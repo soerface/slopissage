@@ -636,7 +636,7 @@ function pic(id, label, pick) {
     : `<button class="art" data-do="choose" data-pick="${pick}">${image}</button>`;
   const { hearts, mine, by } = state.game.saved.find((s) => s.image === id) ?? { hearts: 0, mine: false, by: [] };
   const title = [mine ? t('Gefällt mir nicht mehr') : t('Gefällt mir, am Ende zeigen'), by.map(esc).join(', ')].filter(Boolean).join(' · ');
-  return `<div class="pic">${button}<button class="heart ${hearts ? 'some' : ''}" data-do="save" data-image="${id}" aria-pressed="${mine}" aria-label="${title}" title="${title}">${HEART}${hearts > 1 || (hearts && !mine) ? `<small>${hearts}</small>` : ''}</button></div>`;
+  return `<div class="pic">${button}<button class="heart ${hearts ? 'some' : ''}" data-do="save" data-image="${id}" aria-pressed="${mine}" aria-label="${title}" title="${title}">${HEART}<small>${hearts || ''}</small></button></div>`;
 }
 
 const picture = (id) => `<div class="frame">${pic(id, t('Der gemalte Hinweis'))}</div>`;
