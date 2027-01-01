@@ -151,6 +151,8 @@ export const EN = {
   '{name} denkt sich einen Prompt aus.': '{name} is thinking of a prompt.',
   '{name} überlegt noch, ob man das zeigen kann.': '{name} is wondering whether this can be shown.',
   '{name} ist gerade weg.': '{name} is away right now.',
+  'Wer übernimmt das Prompten?': 'Who takes over the prompting?',
+  'Gerade hat niemand den Pinsel in der Hand.': 'Nobody is holding the brush right now.',
   'Als Slopkünstler übernehmen': 'Take over as slop artist',
   'Die KI malt': 'The AI is painting',
   '{done} von {count} Bildern fertig. Gleich kannst du eins aussuchen.': '{done} of {count} pictures done. You can choose one in a moment.',
@@ -324,6 +326,18 @@ export const EN = {
   'Link kopieren': 'Copy the link',
   'Kopiert': 'Copied',
   'Kopieren ging nicht': "Couldn't copy it",
+
+  // replacing a Slopkünstler who has fallen asleep
+  '{votes} von {needed} Stimmen': '{votes} of {needed} votes',
+  'Ersetzen': 'Replace',
+  'Doch nicht ersetzen': "Don't replace",
+  'Bist du noch da?': 'Are you still there?',
+  'Alle warten auf dich. Sonst können die anderen dich gleich ersetzen.': 'Everyone is waiting for you. Otherwise the others can replace you in a moment.',
+  'Ich bin da': "I'm here",
+  '{name} rührt sich nicht mehr.': "{name} doesn't respond any more.",
+  'Spiel abbrechen, zurück zur Lobby': 'Stop the game, back to the lobby',
+  'Das geht nur, wenn sich der Slopkünstler lange nicht rührt.': 'That only works if the slop artist has not responded for a long time.',
+  'Darüber stimmen nur die anderen Mitspieler ab.': 'Only the other players vote on that.',
 
   // from the server
   'Team Rot braucht noch einen Slopkünstler.': 'Team Red still needs a slop artist.',

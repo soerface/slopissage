@@ -461,6 +461,25 @@ async function askStudio() {
   if (!state) render();
 }
 
+/** About a Slopkünstler whom everyone is waiting for. In the lobby it stands next to their name. */
+function voteButton({ team, votes, needed, canVote, voted }) {
+  const count = t('{votes} von {needed} Stimmen', { votes, needed });
+  return canVote ? `<button data-do="vote" data-team="${team}" aria-pressed="${voted}">${voted ? t('Doch nicht ersetzen') : t('Ersetzen')} (${count})</button>` : `<span>${count}</span>`;
+}
+
+function notices() {
+  const { drowsy, asleep, stuck, phase, you } = state;
+  const all = [];
+  if (drowsy) all.push(`<b>${t('Bist du noch da?')}</b> ${t('Alle warten auf dich. Sonst können die anderen dich gleich ersetzen.')} <button data-do="alive">${t('Ich bin da')}</button>`);
+  if (phase !== 'lobby') {
+    for (const sleeper of asleep.filter((s) => !(you.master && s.team === you.team))) {
+      all.push(`${t('{name} rührt sich nicht mehr.', { name: `<b>${esc(sleeper.name)}</b>` })} ${voteButton(sleeper)}`);
+    }
+  }
+  if (stuck) all.push(`<b>${t(stuck)}</b> ${you.team ? `<button data-do="lobby">${t('Spiel abbrechen, zurück zur Lobby')}</button>` : ''}`);
+  return all.map((html) => `<div class="notice" role="status">${html}</div>`).join('');
+}
+
 function topBar() {
   const { game, code, you } = state;
   const role = you.shared ? t('Slopkünstler') : !you.team ? t('schaut zu') : you.master ? (state.duo ? t('Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[you.team]) })) : state.duo ? t('rät') : t('Team {team}', { team: t(TEAM[you.team]) });
@@ -478,7 +497,7 @@ function topBar() {
         : `<button class="quiet" data-do="quit">${t('Slopissage beenden')}</button>`}
     </header>
     <p class="lost">${t('Verbindung unterbrochen, ich versuche es weiter.')}</p>
-    ${state.open ? '' : closed()}`;
+    ${state.open ? '' : closed()}${notices()}`;
 }
 
 const MODE_ART = {
@@ -580,6 +599,7 @@ function teamPanel(team) {
       <h3>${t('Slopkünstler')}</h3>
       <ul>${master ? person(master) : `<li class="empty">${t('noch frei')}</li>`}</ul>
       ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">${t('Ich prompte')}</button>` : ''}
+      ${state.asleep.filter((s) => s.team === team && master?.online && master.id !== you.id).map(voteButton).join('')}
       <h3>${t('Rät mit')}</h3>
       <ul>${guessers.map(person).join('') || `<li class="empty">${t('noch niemand')}</li>`}</ul>
       ${here && !you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Ich rate')}</button>`}
@@ -783,7 +803,7 @@ function now() {
   const { clue } = game;
   const master = players.find((p) => p.team === game.turn && p.master);
   const takeOver = !state.local && !you.master && you.team !== enemy(game.turn) && (!master || !master.online)
-    ? `<div class="plaque"><p>${t('{name} ist gerade weg.', { name: masterName() })}</p><button data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
+    ? `<div class="plaque"><p>${master ? t('{name} ist gerade weg.', { name: masterName() }) : t('Wer übernimmt das Prompten?')}</p><button class="main" data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
 
   if (phase === 'over') {
     const [title, why] = outcome();
@@ -801,6 +821,7 @@ function now() {
   }
   if (work?.active) return '';
   if (work) return meanwhile();
+  if (!master && !state.local && ['clue', 'review'].includes(phase)) return empty(turnTitle(), t('Gerade hat niemand den Pinsel in der Hand.')) + takeOver;
   if (phase === 'clue') return empty(turnTitle(), t('{name} denkt sich einen Prompt aus.', { name: masterName() })) + takeOver;
   if (phase === 'painting') {
     return `<div class="frame"><div class="blank painting"><i></i><strong>${t('Die KI malt')}</strong><span>${t('Erwartet nicht zu viel.')}</span></div></div>`;
@@ -919,6 +940,8 @@ function showInvite() {
 }
 
 const DO = {
+  vote: ({ team }) => act('vote', { team }),
+  alive: () => act('alive'),
   sit: ({ team, master }) => act('sit', { team, master: Boolean(master) }),
   set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
   start: () => act('start'),
@@ -993,6 +1016,16 @@ const DO = {
 };
 
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, unlock);
+
+// A Slopkünstler who is only thinking still moves something now and then. See Room.sleep.
+let lastSign = 0;
+function signOfLife() {
+  if (!state?.you.master || state.you.shared || !session) return;
+  if (Date.now() - lastSign < (state.drowsy ? 1000 : 20_000)) return;
+  lastSign = Date.now();
+  post(`/api/rooms/${session.code}/act`, { token: session.token, type: 'alive' }).catch(() => {});
+}
+for (const type of ['pointerdown', 'pointermove', 'keydown', 'scroll']) document.addEventListener(type, signOfLife, { passive: true });
 
 document.addEventListener('click', (event) => {
   if (event.target.matches('dialog')) return event.target.close(); // next to its content

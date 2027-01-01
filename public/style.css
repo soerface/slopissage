@@ -464,3 +464,6 @@ footer a { color: inherit; }
 #gallery figure { background: #fff; box-shadow: 0 1px 4px #0003; }
 #gallery .heart svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 #gallery .heart.sure { left: 6px; bottom: 6px; min-height: 34px; background: var(--red); border-radius: 4px; font-size: .9rem; font-weight: 650; }
+
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .8rem; padding: .5rem 1rem; background: var(--gold); color: var(--ink); border-top: 1px solid var(--gold-dark); }
+.notice button { min-height: 38px; }

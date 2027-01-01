@@ -562,3 +562,103 @@ test('pictures nobody needs any more are not kept', () => {
   g.room.show(g.master(), 1);
   assert.deepEqual([...g.room.imagesInUse()], ['d']);
 });
+
+const fallAsleep = (player) => (player.seen = Date.now() - Room.patience);
+
+test('a majority replaces a Slopkünstler who has fallen asleep', () => {
+  const g = started();
+  const artist = g.master();
+  const team = artist.team;
+  const guesser = g.guesser();
+  const others = [...g.room.players.values()].filter((p) => p !== artist && p !== g.watcher);
+  for (const p of g.room.players.values()) p.online = 1;
+  assert.throws(() => g.room.vote(guesser, team), /lange nicht/); // still awake
+  artist.seen = Date.now() - Room.patience * 0.8;
+  assert.equal(g.room.view(artist).drowsy, true); // warned before anyone can vote
+  assert.throws(() => g.room.vote(guesser, team), /lange nicht/);
+
+  fallAsleep(artist);
+  assert.throws(() => g.room.vote(g.watcher, team), /Mitspieler/);
+  assert.throws(() => g.room.vote(artist, team), /Mitspieler/);
+  g.room.vote(others[0], team);
+  g.room.vote(others[0], team); // takes it back
+  g.room.vote(others[0], team);
+  assert.deepEqual(g.room.view(others[0]).asleep, [{ name: artist.name, team, votes: 1, needed: 2, canVote: true, voted: true }]);
+  assert.equal(artist.master, true);
+  g.room.vote(others[1], team);
+  assert.deepEqual([artist.master, artist.team], [false, null]);
+
+  assert.throws(() => g.room.sit(artist, team, false), /Farben/);
+  g.room.sit(g.watcher, team, true);
+  assert.equal(g.room.stuck(), null);
+  g.room.prompt(g.watcher, 'qwertz', 1);
+});
+
+test('a sign of life ends the vote', () => {
+  const g = started();
+  const artist = g.master();
+  fallAsleep(artist);
+  g.room.vote(g.guesser(), artist.team);
+  g.room.alive(artist);
+  assert.deepEqual(artist.votes, []);
+  assert.deepEqual(g.room.view(g.guesser()).asleep, []);
+});
+
+test('only whoever everyone waits for can be replaced', () => {
+  const g = started();
+  const waiting = otherArtist(g);
+  fallAsleep(waiting);
+  assert.throws(() => g.room.vote(g.guesser(), waiting.team), /lange nicht/); // not their turn
+  g.clue();
+  fallAsleep(g.master());
+  assert.throws(() => g.room.vote(g.guesser(), g.turn()), /lange nicht/); // the others are guessing
+  const local = new Room('TEST');
+  const { artists } = local.makeLocal();
+  local.start();
+  assert.equal(local.sleep(local.players.get(artists)), null);
+});
+
+test('votes of people who have left do not count', () => {
+  const g = started();
+  const artist = g.master();
+  const others = [...g.room.players.values()].filter((p) => p !== artist && p !== g.watcher);
+  fallAsleep(artist);
+  g.room.vote(others[0], artist.team);
+  others[0].online = 0;
+  g.room.vote(others[1], artist.team);
+  assert.equal(artist.master, true); // one of two
+  g.room.vote(others[2], artist.team);
+  assert.equal(artist.master, false);
+});
+
+test('as a pair one vote is enough, and the game can be stopped if nobody is left to guess', () => {
+  const g = duo();
+  for (const p of [g.a, g.b]) p.online = 1;
+  assert.throws(() => g.room.toLobby(g.b), /läuft noch/);
+  fallAsleep(g.a);
+  g.room.vote(g.b, 'red');
+  assert.match(g.room.view(g.b).stuck, /Slopkünstler/);
+  g.room.sit(g.a, 'red', true); // woke up and takes the free seat again
+  assert.equal(g.room.stuck(), null);
+  assert.throws(() => g.room.toLobby(g.b), /läuft noch/);
+  fallAsleep(g.a);
+  g.room.vote(g.b, 'red');
+  g.room.sit(g.b, 'red', true);
+  assert.match(g.room.stuck(), /Raten/);
+  g.room.toLobby(g.b);
+  assert.equal(g.room.phase, 'lobby');
+});
+
+test('in the lobby everyone who is there votes', () => {
+  const room = new Room('TEST');
+  const [a, b, c] = ['a', 'b', 'c'].map((name) => room.players.get(room.join(name)));
+  for (const p of [a, b, c]) p.online = 1;
+  room.sit(a, 'red', true);
+  fallAsleep(a);
+  assert.equal(room.view(a).drowsy, false); // nobody minds yet
+  room.vote(b, 'red');
+  assert.equal(room.view(a).drowsy, true);
+  room.vote(c, 'red');
+  room.sit(c, 'red', true);
+  assert.equal(room.master('red'), c);
+});

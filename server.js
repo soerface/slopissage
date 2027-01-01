@@ -184,6 +184,8 @@ async function paintJob(room, job) {
 }
 
 const ACTIONS = {
+  alive: () => {}, // every action but `ping` is a sign of life
+  vote: (room, player, { team }) => room.vote(player, team),
   ping: () => {}, // is the room still there?
   sit: (room, player, { team, master }) => room.sit(player, team, master),
   set: (room, player, { key, value }) => {
@@ -341,6 +343,7 @@ async function handle(req, res) {
     const player = room.players.get(token);
     if (!player) return reply(res, 403, { error: 'Du bist nicht in diesem Raum.' });
     if (!Object.hasOwn(ACTIONS, type)) throw new GameError('Das geht nicht.');
+    if (type !== 'ping') room.alive(player);
     ACTIONS[type](room, player, args);
     tidyImages(room);
     broadcast(room);
@@ -369,6 +372,16 @@ setInterval(() => {
     forgetRoom(room);
   }
 }, 60_000).unref();
+
+if (process.env.PATIENCE_SECONDS) Room.patience = Number(process.env.PATIENCE_SECONDS) * 1000;
+const sleepers = new WeakMap(); // room -> who was asleep the last time
+setInterval(() => {
+  for (const room of rooms.values()) {
+    const now = room.sleepers();
+    if (sleepers.has(room) && sleepers.get(room) !== now) broadcast(room);
+    sleepers.set(room, now);
+  }
+}, 2000).unref();
 
 let wasOpen = studio.open;
 setInterval(() => {

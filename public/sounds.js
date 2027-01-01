@@ -3,6 +3,7 @@
 /** The effects that lead from one state of the game to the next. */
 export function soundsFor(before, after) {
   if (!before || !after.game) return [];
+  if (after.drowsy && !before.drowsy) return ['turn']; // are you still there?
   if (!before.game) return after.phase === 'clue' ? ['start'] : [];
   const old = before.game;
   const game = after.game;

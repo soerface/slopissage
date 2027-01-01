@@ -15,6 +15,9 @@ zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 Slopkünstler können schon den nächsten Prompt vorbereiten, während das andere Team noch rät, sehen einander
 über die Schulter, und merken sich die schönsten Unfälle für die Galerie am Ende.
 
+Schläft ein Slopkünstler ein, auf den alle warten, können die anderen mit Mehrheit Ersatz wählen: nach 2 Minuten ohne
+Lebenszeichen, und erst nach einer Warnung.
+
 ## Selbst betreiben
 
 Mit [Docker](https://docs.docker.com/engine/install/) unter Linux und einer Grafikkarte, die Vulkan kann

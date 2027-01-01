@@ -68,6 +68,9 @@ export function findForbidden(prompt, words) {
 }
 
 export class Room {
+  /** After how many milliseconds without a sign of life a Slopkünstler can be replaced. */
+  static patience = 120_000;
+
   constructor(code) {
     this.code = code;
     this.players = new Map(); // token -> player
@@ -97,7 +100,7 @@ export class Room {
       results: this.results,
       touched: this.touched,
       usedWords: [...this.usedWords],
-      players: [...this.players].map(([token, player]) => [token, { ...player, online: 0 }]),
+      players: [...this.players].map(([token, { seen, ...player }]) => [token, { ...player, online: 0 }]),
       game: g && {
         ...g,
         cards: g.cards.map((c) => ({ ...c, marks: [...c.marks] })),
@@ -119,7 +122,7 @@ export class Room {
     room.results = data.results ?? [];
     room.touched = data.touched ?? Date.now();
     room.usedWords = new Set(data.usedWords);
-    room.players = new Map(data.players.map(([token, player]) => [token, { ...player, online: 0 }]));
+    room.players = new Map(data.players.map(([token, player]) => [token, { votes: [], ...player, online: 0, seen: Date.now() }]));
     if (!data.game) return room;
 
     const clue = (c) => c && { images: [], image: null, guesses: [], rerollsLeft: 0, again: false, ready: null, wordsLeft: null, job: null, ...c };
@@ -158,7 +161,7 @@ export class Room {
     }
     if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
     const token = newId();
-    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0 });
+    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0, seen: Date.now(), votes: [] });
     return token;
   }
 
@@ -171,7 +174,7 @@ export class Room {
     this.local = true;
     const add = (master) => {
       const token = newId();
-      this.players.set(token, { id: newId(), name: '', team: null, master, shared: true, sawKey: master, online: 0 });
+      this.players.set(token, { id: newId(), name: '', team: null, master, shared: true, sawKey: master, online: 0, seen: Date.now(), votes: [] });
       return token;
     };
     return { artists: add(true), guessers: add(false) };
@@ -204,8 +207,8 @@ export class Room {
     if (team === 'blue' && this.duo) throw new GameError('Zu zweit gibt es nur ein Team.');
     master = Boolean(master && team);
     const running = this.phase !== 'lobby' && this.phase !== 'over';
-    // Whoever has seen the colours can't go back to guessing.
-    if (running && player.sawKey) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
+    // Whoever has seen the colours can't go back to guessing, but take a free seat of a Slopkünstler.
+    if (running && (player.master || (player.sawKey && !master))) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
       if (current.online) throw new GameError('{name} ist hier schon Slopkünstler.', { name: current.name });
@@ -215,8 +218,66 @@ export class Room {
     if (running && player.team && player.team !== team) throw new GameError('Im laufenden Spiel kannst du das Team nicht wechseln.');
     player.team = team;
     player.master = master;
+    player.votes = [];
     if (running && master) player.sawKey = true;
     this.unmark(player);
+  }
+
+  // --- replacing a Slopkünstler who has fallen asleep ---
+
+  /** Some sign of life. Whoever shows one can't be replaced any more. */
+  alive(player) {
+    player.seen = Date.now();
+    player.votes = [];
+  }
+
+  /**
+   * Does everyone wait for this Slopkünstler, and for how long has there been no sign of life? Gives
+   * 'asleep' if the others may replace them, 'drowsy' shortly before that, or else null.
+   */
+  sleep(player) {
+    if (this.local || !player.master || this.phase === 'over') return null;
+    const lobby = this.phase === 'lobby';
+    if (!lobby && !(player.team === this.game.turn && ['clue', 'review'].includes(this.phase))) return null;
+    const silence = Date.now() - player.seen;
+    if (silence >= (player.online ? Room.patience : Room.patience / 6)) return 'asleep';
+    return !lobby && silence >= Room.patience * 0.75 ? 'drowsy' : null;
+  }
+
+  /** Changes whenever `sleep` does for anyone. */
+  sleepers() {
+    return [...this.players.values()].map((p) => this.sleep(p) ?? '').join();
+  }
+
+  /** Who decides about `target`: everyone who is there, but during a game no watchers. */
+  voters(target) {
+    return [...this.players.values()].filter((p) => p !== target && p.online && (this.phase === 'lobby' || p.team));
+  }
+
+  /** Votes for replacing the Slopkünstler of a team, or takes the vote back. More than half of the voters are needed. */
+  vote(player, team) {
+    const target = this.master(team);
+    if (!target || this.sleep(target) !== 'asleep') throw new GameError('Das geht nur, wenn sich der Slopkünstler lange nicht rührt.');
+    const voters = this.voters(target);
+    if (!voters.includes(player)) throw new GameError('Darüber stimmen nur die anderen Mitspieler ab.');
+    if (target.votes.includes(player.id)) {
+      target.votes = target.votes.filter((id) => id !== player.id);
+      return;
+    }
+    target.votes.push(player.id);
+    if (this.votesFor(target) * 2 <= voters.length) return;
+    target.votes = [];
+    target.team = null;
+    target.master = false;
+  }
+
+  votesFor(target) {
+    return this.voters(target).filter((p) => target.votes.includes(p.id)).length;
+  }
+
+  /** What the running game lacks to go on, e.g. after somebody has been replaced. */
+  stuck() {
+    return this.game && this.phase !== 'over' ? this.missing() : null;
   }
 
   /** The guessers' window on one computer only shows the game. */
@@ -293,7 +354,7 @@ export class Room {
 
   toLobby(player) {
     // On one computer nobody is left behind when the artists stop.
-    if (this.phase !== 'over' && !(player.shared && player.master)) throw new GameError('Das Spiel läuft noch.');
+    if (this.phase !== 'over' && !(player.shared && player.master) && !this.stuck()) throw new GameError('Das Spiel läuft noch.');
     if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
     if (this.duo && this.phase === 'over') this.swapRoles();
     this.phase = 'lobby';
@@ -648,6 +709,16 @@ export class Room {
       you: { id: player.id, name: player.name, team, master: player.master, shared: Boolean(player.shared) },
       players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, shared: Boolean(p.shared), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
+      stuck: this.stuck(),
+      drowsy: this.sleep(player) !== null && (this.phase !== 'lobby' || player.votes.length > 0),
+      asleep: people.filter((p) => this.sleep(p) === 'asleep').map((p) => ({
+        name: p.name,
+        team: p.team,
+        votes: this.votesFor(p),
+        needed: Math.floor(this.voters(p).length / 2) + 1,
+        canVote: this.voters(p).includes(player),
+        voted: p.votes.includes(player.id),
+      })),
       game: null,
     };
     if (!g) return view;
