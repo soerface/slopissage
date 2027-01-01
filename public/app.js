@@ -1039,6 +1039,7 @@ function showInvite() {
     <button data-do="close">${t('Schließen')}</button>
     ${onPhone() ? `<p class="hint">${t('Auch auf einem großen Bildschirm zeigen? Am Rechner den Code eingeben und „Mit Leinwand spielen“ wählen.')}</p>`
       : side === 'raten' ? '' : `<button data-do="guessers">${t('Leinwand öffnen')}</button>`}</div>`;
+  $('#invite .link').style.setProperty('--length', inviteLink().length);
   $('#invite').showModal();
 }
 

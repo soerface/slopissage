@@ -281,10 +281,11 @@ dialog::backdrop { background: #000c; }
 #zoom button { padding: 0; border: 0; display: block; cursor: zoom-out; }
 #zoom img { display: block; width: min(86vw, 86vh); height: min(86vw, 86vh); object-fit: contain; }
 
-#invite .plaque { width: min(24rem, 86vw); text-align: center; }
+#invite .plaque { width: min(31rem, 100vw - 2.5rem); text-align: center; container-type: inline-size; }
 #stop .plaque { width: min(24rem, 86vw); }
-#invite svg { width: 100%; height: auto; }
-.link { overflow-wrap: anywhere; user-select: all; }
+#invite svg { width: min(100%, 22rem); height: auto; justify-self: center; }
+/* always in one line, if need be in smaller letters; --length is the number of characters */
+.link { white-space: nowrap; font-size: min(1rem, 100cqi / var(--length) / .64); user-select: all; }
 
 .plaque ol { padding-left: 1.3rem; display: grid; gap: .35rem; }
 .ready { min-height: 44px; display: grid; place-content: center; font-weight: 650; color: var(--wall); }
