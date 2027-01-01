@@ -167,6 +167,9 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
   background: none; border: 0; border-radius: 0; color: #fff; font-size: 1.4rem; line-height: 1;
 }
 .heart:hover:not(:disabled) { background: none; color: #ffb3a8; }
+.download { position: absolute; right: 0; bottom: 0; z-index: 1; width: 44px; height: 44px; display: grid; place-items: center; color: #fff; }
+.download:hover { color: #ffb3a8; }
+.download svg { width: 1.45rem; height: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .heart.some .heart-icon { color: #ff7a6b; }
 .heart-icon { flex: none; width: 1.05em; height: 1.05em; vertical-align: -.15em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linejoin: round; }
 .heart[aria-pressed=true] .heart-icon, .fans .heart-icon { fill: currentColor; }

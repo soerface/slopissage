@@ -835,6 +835,13 @@ function board(before) {
   return `<div class="cards ${own} ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
 }
 
+/** To keep a picture beyond the game. The file is named after the prompt. */
+function downloadLink({ image, prompt }) {
+  const name = prompt.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60).replace(/^-|-$/g, '');
+  return `<a class="download" href="/img/${image}" download="slopissage-${name || 'bild'}.png" aria-label="${t('Bild herunterladen')}" title="${t('Bild herunterladen')}">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20.5h15"/></svg></a>`;
+}
+
 function below() {
   const { game, phase, players, you } = state;
   const people = state.local ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? t('Ihr') : t('Team {team}', { team: t(TEAM[team]) })}</h3><ul>${players
@@ -843,9 +850,9 @@ function below() {
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
   const fans = (c) => (c.hearts ? `<span class="fans">${HEART} ${c.by.length ? c.by.map(esc).join(', ') : c.hearts}</span>` : '');
-  const figure = (c, title) => `
+  const figure = (c, title, extra = '') => `
     <figure class="${c.team}">
-      ${pic(c.image, t('Früherer Hinweis'))}
+      ${pic(c.image, t('Früherer Hinweis')).replace(/<\/div>$/, `${extra}</div>`)}
       <figcaption><b>${title}</b>
         ${chips(c.guesses ?? [])}
         ${c.prompt ? `<q>${esc(c.prompt)}</q>` : ''}${fans(c)}</figcaption>
@@ -855,7 +862,7 @@ function below() {
   const favorites = phase === 'over' ? [...game.saved].sort((a, b) => b.hearts - a.hearts) : you.master ? game.saved : [];
   const saved = favorites.map((c) => {
     const shown = game.history.find((h) => h.image === c.image);
-    return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'));
+    return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'), phase === 'over' ? downloadLink(c) : '');
   }).join('');
   return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2><div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
     ? `<div class="plaque"><p>${t('Das Ratefenster ist zu.')}</p><button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button></div>` : ''}`;

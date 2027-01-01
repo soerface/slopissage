@@ -168,6 +168,7 @@ export const EN = {
   'Gefällt mir nicht mehr': "I don't like it any more",
   'Gefällt mir, am Ende zeigen': 'I like it, show it at the end',
   'Fürs Ende gemerkt': 'Saved for the end',
+  'Bild herunterladen': 'Download the picture',
   'Eure Lieblingswerke': 'Your favourite works',
   'Auch alle anderen können Bildern ein Herz geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.': 'Everyone else can give pictures a heart, too. At the end you see your favourite works, the most popular ones first.',
   'Nie gezeigt': 'Never shown',
