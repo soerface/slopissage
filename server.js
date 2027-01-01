@@ -57,7 +57,7 @@ const TOKEN = painterToken({ create: true });
 const HOUR = 60 * 60 * 1000;
 const limits = {
   rooms: new Limit(30, HOUR),
-  joins: new Limit(60, HOUR / 6),
+  joins: new Limit(120, HOUR / 6), // a visit asks for the room first, so it counts twice
   requests: new Limit(600, HOUR / 60),
 };
 const streamsOf = new Map(); // client -> number of open streams
@@ -187,13 +187,13 @@ const ACTIONS = {
   alive: () => {}, // every action but `ping` is a sign of life
   vote: (room, player, { team }) => room.vote(player, team),
   ping: () => {}, // is the room still there?
-  sit: (room, player, { team, master }) => room.sit(player, team, master),
+  sit: (room, player, { team, master, name }) => room.sit(player, team, master, name),
   set: (room, player, { key, value }) => {
-    room.mayManage(player);
+    room.mayDecide(player);
     room.set(key, value);
   },
   start: (room, player) => {
-    room.mayManage(player);
+    room.mayDecide(player);
     room.start();
     metrics.games.add(1, { mode: room.game.duo ? 'duo' : 'teams', local: room.local });
   },
@@ -261,6 +261,7 @@ function listen(res, room, player, client) {
     if (streamsOf.get(client) > 1) streamsOf.set(client, streamsOf.get(client) - 1);
     else streamsOf.delete(client);
     player.online--;
+    player.left = Date.now();
     broadcast(room);
   });
 }
@@ -322,16 +323,18 @@ async function handle(req, res) {
     return reply(res, 200, { code: room.code, token: room.join(name) });
   }
 
-  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(join|events|act)$/);
+  const match = path.match(/^\/api\/rooms\/([A-Z]{4})\/(peek|join|events|act)$/);
   if (!match) return reply(res, 404, { error: 'Nicht gefunden.' });
-  if (match[2] === 'join') allow('joins', client); // also for wrong codes, so that nobody can try them all
+  if (['peek', 'join'].includes(match[2])) allow('joins', client); // also for wrong codes, so that nobody can try them all
   const room = rooms.get(match[1]);
   if (!room) return reply(res, 404, { error: 'Diesen Raum gibt es nicht (mehr).' });
+  // Whether a game is running, to ask for a name only if it is needed.
+  if (match[2] === 'peek' && req.method === 'GET') return reply(res, 200, { running: room.phase !== 'lobby' });
   room.touched = Date.now();
 
   if (match[2] === 'join' && req.method === 'POST') {
-    const { name, screen } = await readJson(req);
-    const token = screen === true ? room.addScreen() : room.join(name);
+    const { name, screen, watch } = await readJson(req);
+    const token = screen === true ? room.addScreen() : watch === true ? room.watch() : room.join(name);
     broadcast(room);
     return reply(res, 200, { code: room.code, token });
   }

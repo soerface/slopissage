@@ -11,6 +11,7 @@ zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 
 Beides lässt sich mischen: Vor der Leinwand raten alle laut, gepromptet wird am Rechner, und wer will, kommt mit
 Handy oder von woanders dazu. Auch ein laufendes Spiel lässt sich mit dem Raumcode auf einen großen Bildschirm holen.
+Wer erst während des Spiels dazukommt, schaut ohne Namen zu und tippt an, welche Karten er wählen würde.
 
 *In English: a party game where a bad local image AI paints the clues, in English and German, playable at
 [slopissage.soerface.de](https://slopissage.soerface.de). The language can be switched on the home page.*

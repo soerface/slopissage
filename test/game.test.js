@@ -805,3 +805,85 @@ test('against the critic the desk or somebody else prompts', () => {
   room.start();
   room.prompt(a, 'x', 1);
 });
+
+test('whoever comes during a game watches without a name, and shows what they would choose', () => {
+  const g = started({ rerolls: 0 });
+  const [a, b] = [0, 1].map(() => g.room.players.get(g.room.watch()));
+  a.online = b.online = 1;
+  const open = g.find('neutral');
+  assert.throws(() => g.room.mark(a, open), /gerade nicht/); // there is no picture yet
+  g.clue(2);
+  for (const p of [a, b, g.watcher]) g.room.mark(p, open);
+  const card = (player) => g.room.view(player).game.cards[open];
+  assert.deepEqual([card(g.guesser()).hints, card(g.guesser()).marks, card(g.guesser()).marked, card(a).marked], [3, [], false, true]);
+  g.room.mark(b, open);
+  assert.equal(card(g.master()).hints, 2);
+
+  for (const act of [() => g.room.reveal(a, open), () => g.room.pass(a)]) assert.throws(act, /nicht dran/);
+  assert.throws(() => g.room.sit(a, g.turn(), false, 'Eva'), /nächsten Runde/);
+  assert.throws(() => g.room.sit(g.watcher, g.turn(), false), /nächsten Runde/);
+  assert.equal(a.name, '');
+  assert.ok(g.room.view(a).game.cards.every((c) => c.kind === null));
+  assert.equal(g.room.view(a).visitors, 2);
+  g.room.reveal(g.guesser(), open);
+  assert.equal(card(a).hints, 0);
+});
+
+test('whoever has seen the colours gives no hints', () => {
+  const g = started({ rerolls: 0 });
+  const artist = g.master();
+  artist.online = 0;
+  g.room.sit(g.watcher, artist.team, true); // the first one can only watch now
+  g.room.painted(g.room.prompt(g.watcher, 'qwertz', 1), ['img']);
+  assert.equal(g.room.view(artist).you.mayHint, false);
+  assert.throws(() => g.room.mark(artist, g.find('neutral')), /nicht dran/);
+});
+
+test('visitors need a name to join a team, but may not decide anything before', () => {
+  const room = new Room('TEST');
+  const anna = room.players.get(room.join('Anna'));
+  const visitor = room.players.get(room.watch());
+  assert.throws(() => room.mayDecide(visitor), /Namen/);
+  assert.throws(() => room.sit(visitor, 'red', true), /Namen/);
+  anna.online = 1;
+  assert.throws(() => room.sit(visitor, 'red', true, ' anna '), /gibt es hier schon/);
+  room.sit(visitor, 'red', true, 'Eva');
+  assert.deepEqual([visitor.name, visitor.team], ['Eva', 'red']);
+  room.mayDecide(visitor);
+
+  anna.online = 0;
+  const back = room.players.get(room.watch());
+  room.sit(back, 'blue', false, 'Anna'); // on another device
+  assert.deepEqual([...room.players.values()].map((p) => p.name), ['Eva', 'Anna']);
+});
+
+test('visitors take no place from the players, and make room for each other', () => {
+  const room = new Room('TEST');
+  const tokens = Array.from({ length: 50 }, () => room.watch());
+  for (const p of room.players.values()) p.online = 1;
+  assert.throws(() => room.watch(), /voll/);
+  room.join('Anna');
+  room.players.get(tokens[0]).online = 0;
+  room.watch();
+  assert.equal(room.players.has(tokens[0]), false);
+});
+
+test('visitors have no vote, and do not keep the desk from closing', () => {
+  const { room, desk } = mixed();
+  const visitor = room.players.get(room.watch());
+  visitor.online = 1;
+  assert.equal(room.company, false);
+  assert.ok(!room.voters(desk).includes(visitor));
+});
+
+test('a game does not wait forever for the last one who could guess', () => {
+  const g = started();
+  const guesser = g.guesser();
+  const mates = [...g.room.players.values()].filter((p) => p.team === guesser.team && !p.master);
+  for (const p of mates) Object.assign(p, { online: 0, left: Date.now() });
+  assert.equal(g.room.stuck(), null); // maybe the phone is only locked
+  for (const p of mates) p.left = Date.now() - Room.patience;
+  assert.match(g.room.stuck(), /Raten/);
+  for (const p of mates) p.online = 1;
+  assert.equal(g.room.stuck(), null);
+});

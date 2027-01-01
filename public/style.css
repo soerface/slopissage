@@ -479,3 +479,20 @@ footer a { color: inherit; }
 /* the window at the computer, while the other one is on the big screen */
 .setup { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem 1.5rem; }
 @media (max-width: 600px) { .setup { grid-template-columns: minmax(0, 1fr); } }
+
+/* how many of those who only watch would choose a card */
+.hints {
+  position: absolute; bottom: 4px; right: 4px; display: flex; align-items: center; gap: .25em; padding: .1em .45em; border-radius: 99px;
+  background: var(--wall); color: #fff; border: 1px solid #ffffffb0; font-size: clamp(9px, 10cqi, 15px); font-weight: 700; line-height: 1.3;
+}
+.hints svg { display: block; width: 1.15em; height: 1.15em; }
+/* not under the button to uncover the card */
+.hinted:has(.flip) .hints { bottom: auto; top: 4px; }
+.hinted:has(.flip) .marks { left: 4px; translate: none; max-width: calc(100% - 12px - 3.8em); }
+[data-side=raten] .hints { font-size: min(10cqi, 17cqb); }
+.visitors { opacity: .8; }
+.lobby dl { display: flex; flex-wrap: wrap; gap: .3rem 1.5rem; }
+.lobby dl div { display: flex; gap: .4rem; }
+.lobby dd { margin: 0; font-weight: 650; }
+details summary { cursor: pointer; }
+details > div { display: grid; gap: .75rem; margin-top: .75rem; }

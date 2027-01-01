@@ -169,13 +169,38 @@ function leave() {
   render();
 }
 
-async function enter(create) {
-  const name = $('#name').value;
-  const code = create ? '' : ($('#code')?.value ?? roomInUrl()).trim().toUpperCase();
-  if (!create && !/^[A-Z]{4}$/.test(code)) return toast(t('Der Raumcode hat vier Buchstaben.'));
+let visit = {}; // the room that somebody is about to enter: { code, running }
+
+/** Finds out whether a game is running there, as watching needs no name. */
+async function lookInto(code) {
+  let res;
   try {
-    const joined = await post(create ? '/api/rooms' : `/api/rooms/${code}/join`, { name, lang: currentLanguage() });
-    localStorage.setItem(`name-${slot}`, name);
+    res = await fetch(`/api/rooms/${code}/peek`);
+  } catch {
+    return; // whoever goes on will be told
+  }
+  const data = await res.json().catch(() => ({}));
+  if (state || roomInUrl() !== code) return;
+  if (!res.ok) {
+    if (res.status === 404) leave();
+    return toast(t(data.error ?? 'Der Server antwortet nicht richtig.'));
+  }
+  visit = { code, running: data.running };
+  render();
+}
+
+/** From the home page to the one of a room. */
+function goTo() {
+  const code = $('#code').value.trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)) return toast(t('Der Raumcode hat vier Buchstaben.'));
+  if ($('#name').value) localStorage.setItem(`name-${slot}`, $('#name').value);
+  location.hash = code;
+}
+
+async function enter(path, body) {
+  try {
+    const joined = await post(path, { ...body, lang: currentLanguage() });
+    if (body.name) localStorage.setItem(`name-${slot}`, body.name);
     localStorage.setItem(tokenKey(joined.code), joined.token);
     localStorage.setItem(lastRoom, joined.code);
     history.replaceState(null, '', `${location.pathname}${location.search}#${joined.code}`);
@@ -260,7 +285,8 @@ const openGuessers = () => {
 };
 
 const screens = () => state.players.filter((p) => p.shared && !p.desk && p.online);
-const company = () => state.players.some((p) => !p.shared);
+const company = () => state.players.some((p) => p.name);
+const visitor = () => !state.you.shared && !state.you.name;
 
 /** The Slopkünstler of a team, which may be the window at the computer. */
 const artistOf = (team) => state.players.find((p) => p.seats.includes(team));
@@ -425,9 +451,9 @@ function put(selector, html) {
   element.lastHtml = html;
   if (!typing) return;
   $(`#${id}`)?.focus({ preventScroll: true });
-  if (id === 'prompt' && $('#prompt')) {
-    $('#prompt').value = typing.value;
-    $('#prompt').setSelectionRange(selectionStart, selectionEnd);
+  if (['prompt', 'name'].includes(id) && $(`#${id}`)) {
+    $(`#${id}`).value = typing.value;
+    $(`#${id}`).setSelectionRange(selectionStart, selectionEnd);
   }
 }
 
@@ -549,8 +575,11 @@ function home() {
       ${studioOpen ? '' : closed()}
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>${t('KI-Kunst zum Fremdschämen')}</p></div></div>
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? t('Zurück zum Spiel an diesem Rechner') : t('Zurück in Raum {code}', { code: last })}</button>` : ''}
-      ${invited ? `<form class="plaque" data-form="join">${nameField}
-        <button class="main">${t('Raum {code} betreten', { code: invited })}</button>
+      ${invited ? `<form class="plaque" data-form="join">${visit.code === invited && visit.running ? `<h2>${t('In Raum {code} läuft gerade ein Spiel', { code: invited })}</h2>
+        <p>${t('Schau zu und zeig den anderen, welche Karten du wählen würdest. Ab der nächsten Runde kannst du mitspielen.')}</p>
+        <button type="button" class="main" data-do="watch" data-code="${invited}">${t('Zuschauen')}</button>
+        <details><summary>${t('Du hast schon mitgespielt?')}</summary><div>${nameField}<button>${t('Zurück ins Spiel')}</button></div></details>` : `${nameField}
+        <button class="main">${t('Raum {code} betreten', { code: invited })}</button>`}
         ${onPhone() ? '' : `<div class="or">${t('oder')}</div><button type="button" data-do="screen" data-code="${invited}">${t('Nur zeigen, als Leinwand')}</button>`}
         <button type="button" class="quiet" data-do="forget">${t('Zur Startseite')}</button></form>` : `<div class="modes">
         <section class="plaque">
@@ -587,6 +616,7 @@ function home() {
           <li>${t('Eigenes Wort: weiterraten oder den Zug beenden. Neutrales oder fremdes Wort: Der Zug ist vorbei.')}</li>
         </ol>
         <p>${t('Währenddessen kann der andere Slopkünstler schon vorarbeiten. Beide sehen, was der andere promptet und malen lässt, und können mit dem Herz Bilder fürs Ende merken, auch solche, die nie gezeigt werden.')}</p>
+        <p>${t('Wer erst während des Spiels dazukommt, schaut zu und tippt an, welche Karten er wählen würde. An den Karten steht dann, wie viele dafür sind.')}</p>
         <p>${t('Auch alle anderen können Bildern ein Herz geben. Am Ende seht ihr eure Lieblingswerke, die beliebtesten zuerst.')}</p>
         <h3>${t('Das Ende')}</h3>
         <p>${t('Es gewinnt das Team, dessen Wörter zuerst alle aufgedeckt sind. Wer die schwarze Karte aufdeckt, verliert sofort. Danach werden alle Prompts verraten.')}</p>
@@ -651,18 +681,21 @@ function settingsBar() {
   }).join('')}</dl>`;
 }
 
+const visitors = () => plural(state.visitors, t('Zuschauer|einer'), t('Zuschauer|mehrere'));
+
 function lobby() {
-  const watching = state.players.filter((p) => !p.team && !p.shared);
+  const watching = [...state.players.filter((p) => !p.team && !p.shared).map(person), ...(state.visitors ? [`<li>${visitors()}</li>`] : [])];
   const missing = state.missing ? t(state.missing) : state.you.desk && needsScreen() ? t('Die Leinwand ist noch zu.') : '';
   return `
-    <div class="lobby">${state.you.desk ? setup() : ''}
+    <div class="lobby">${state.you.desk ? setup() : ''}${visitor() ? `<div class="plaque"><label>${t('Dein Name')} <input id="name" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem(`name-${slot}`) ?? '')}"></label>
+        <p class="hint">${t('Gib deinen Namen ein und such dir ein Team aus.')}</p></div>` : ''}
       <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>${t('Die Kritikerin')}</h2>
         <div class="art still">${criticArt()}</div><p>${record() || t('Sie wartet schon darauf, eure Ausstellung zu verreißen.')}</p></section>` : teamPanel('blue')}</div>
-      ${watching.length ? `<div class="watching"><h3>${t('Noch ohne Team')}</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
-      <div class="plaque settings">
-        ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')} </div>
+      ${watching.length ? `<div class="watching"><h3>${t('Noch ohne Team')}</h3><ul>${watching.join('')}</ul></div>` : ''}
+      ${visitor() ? settingsBar() : `<div class="plaque settings">
+        ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')} </div>`}
       <div class="go">
-        <button class="main" data-do="start" ${missing ? 'disabled' : ''}>${t('Spiel starten')}</button>
+        ${visitor() ? '' : `<button class="main" data-do="start" ${missing ? 'disabled' : ''}>${t('Spiel starten')}</button>`}
         <p>${missing || t('Alle da, es kann losgehen.')}</p>
         <button data-do="invite">${t('Andere einladen')}</button>
       </div>
@@ -821,7 +854,7 @@ function now() {
   const { game, phase, you, players } = state;
   const { clue } = game;
   const master = artistOf(game.turn);
-  const takeOver = (you.desk ? !you.seats.includes(game.turn) : !you.master && you.team !== enemy(game.turn)) && (!master || !master.online)
+  const takeOver = !visitor() && (you.desk ? !you.seats.includes(game.turn) : !you.master && you.team !== enemy(game.turn)) && (!master || !master.online)
     ? `<div class="plaque"><p>${master ? t('{name} ist gerade weg.', { name: masterName() }) : t('Wer übernimmt das Prompten?')}</p><button class="main" data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
 
   if (phase === 'over') {
@@ -848,7 +881,7 @@ function now() {
   if (phase === 'review') return empty(t('Bild ist fertig'), t('{name} überlegt noch, ob man das zeigen kann.', { name: masterName() })) + takeOver;
 
   const guessing = you.team === game.turn && (you.shared || !you.master);
-  const task = you.shared ? t('Klick hier an, was gerufen wird, und deck es auf.') : guessing ? t('Tippt Karten an und deckt sie dann auf.') : `${guessTitle()}.`;
+  const task = you.shared ? t('Klick hier an, was gerufen wird, und deck es auf.') : you.mayHint ? t('Tipp an, was du wählen würdest. Die anderen sehen, wie viele dafür sind.') : guessing ? t('Tippt Karten an und deckt sie dann auf.') : `${guessTitle()}.`;
   return `${picture(clue.image)}
     <div class="plaque">
       ${you.shared ? `<h2 class="turn ${game.turn}">${guessTitle()}</h2>` : ''}
@@ -859,24 +892,28 @@ function now() {
     </div>`;
 }
 
+const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/></svg>';
+
 function board(before) {
   const { game, phase, you } = state;
   const guessing = phase === 'guess' && you.team === game.turn && (you.shared || !you.master);
+  const choosing = guessing || (phase === 'guess' && you.mayHint);
   const cards = game.cards.map((card, i) => {
     const fresh = card.revealed && before?.game && before.game.cards[i].word === card.word && !before.game.cards[i].revealed;
-    const classes = ['card', card.kind ?? '', card.revealed ? 'revealed' : '', fresh ? 'fresh' : '', card.marked ? 'marked' : card.marks.length ? 'guessed' : ''];
+    const classes = ['card', card.kind ?? '', card.revealed ? 'revealed' : '', fresh ? 'fresh' : '', card.marked ? 'marked' : card.marks.length ? 'guessed' : '', card.hints ? 'hinted' : ''];
     const size = card.word.length > 10 ? 'long' : card.word.length > 7 ? 'medium' : '';
     const marks = card.marks.length ? `<span class="marks">${card.marks.map((name) => (name ? esc(name) : t('Leinwand'))).join(', ')}</span>` : '';
     const label = `<span class="word ${size}">${esc(card.word)}</span>`;
     const kind = { red: t('rot'), blue: t('blau'), neutral: t('neutral'), black: t('schwarze Karte') }[card.kind];
-    const face = `${label}${marks}${kind ? `<span class="sr">, ${kind}${card.revealed ? `, ${t('aufgedeckt')}` : ''}</span>` : ''}`;
-    return `<div class="${classes.join(' ').replace(/ +/g, ' ').trim()}">${guessing && !card.revealed
+    const hints = card.hints ? `<span class="hints" title="${t('So viele Zuschauer würden diese Karte wählen')}">${EYE}${card.hints}</span>` : '';
+    const face = `${label}${marks}${hints}${kind ? `<span class="sr">, ${kind}${card.revealed ? `, ${t('aufgedeckt')}` : ''}</span>` : ''}`;
+    return `<div class="${classes.join(' ').replace(/ +/g, ' ').trim()}">${choosing && !card.revealed
       ? `<button class="face" data-do="mark" data-card="${i}" aria-pressed="${card.marked}">${face}</button>
-         ${card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">${t('Aufdecken')}</button>` : ''}`
+         ${guessing && card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">${t('Aufdecken')}</button>` : ''}`
       : `<div class="face">${face}</div>`}</div>`;
   });
   const own = you.master && phase !== 'over' ? `own-${you.seats.length > 1 ? game.turn : you.seats[0]}` : '';
-  return `<div class="cards ${own} ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
+  return `<div class="cards ${own} ${choosing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
 }
 
 /** To keep a picture beyond the game. */
@@ -886,8 +923,8 @@ function below() {
   const { game, phase, players, you } = state;
   const people = !company() ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? t('Ihr') : t('Team {team}', { team: t(TEAM[team]) })}</h3><ul>${players
     .filter((p) => p.team === team || p.seats.includes(team)).sort((a, b) => b.seats.length - a.seats.length).concat(screens().slice(0, 1))
-    .map((p) => person(p).replace('</li>', p.seats.length ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
-    ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
+    .map((p) => person(p).replace('</li>', p.seats.length ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul></div>`).join('')
+    + (state.visitors ? `<p class="visitors">${visitors()}</p>` : '');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
   const fans = (c) => (c.hearts ? `<span class="fans">${HEART} ${c.by.length ? c.by.map(esc).join(', ') : c.hearts}</span>` : '');
   const figure = (c, title, extra = '') => `
@@ -963,10 +1000,17 @@ function showInvite() {
   $('#invite').showModal();
 }
 
+/** The name that a visitor has typed in the lobby. */
+function rememberName() {
+  const name = $('#name').value;
+  localStorage.setItem(`name-${slot}`, name);
+  return name;
+}
+
 const DO = {
   vote: ({ team }) => act('vote', { team }),
   alive: () => act('alive'),
-  sit: ({ team, master }) => act('sit', { team, master: Boolean(master) }),
+  sit: ({ team, master }) => act('sit', { team, master: Boolean(master), ...(visitor() ? { name: rememberName() } : {}) }),
   set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
   start: () => act('start'),
   lobby: () => act('lobby'),
@@ -993,7 +1037,8 @@ const DO = {
     number = Number(n);
     showNumbers();
   },
-  join: () => enter(false),
+  join: goTo,
+  watch: ({ code }) => enter(`/api/rooms/${code}/join`, { watch: true }),
   leave: () => leave(),
   forget: () => leave(),
   zoom: (_, button) => {
@@ -1063,7 +1108,9 @@ document.addEventListener('submit', (event) => {
   const form = event.target.dataset.form;
   if (form === 'prompt' && number === null) toast(t('Wähle noch die Anzahl der Wörter.'));
   else if (form === 'prompt') act('prompt', { prompt: $('#prompt').value, number, team: work.team });
-  else enter(form === 'create' && !$('#code')?.value);
+  else if (form === 'join') enter(`/api/rooms/${roomInUrl()}/join`, { name: $('#name').value });
+  else if ($('#code').value) goTo();
+  else enter('/api/rooms', { name: $('#name').value });
 });
 
 document.addEventListener('input', (event) => {
@@ -1095,6 +1142,7 @@ function open() {
   else {
     render();
     askStudio();
+    if (code) lookInto(code);
   }
 }
 

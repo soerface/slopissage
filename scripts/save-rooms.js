@@ -87,7 +87,7 @@ room('one computer', { local: true }, ({ r, artist, turn, other, show }) => {
   r.prompt(artist(other()), 'fox', 1, other());
 });
 
-// Anna takes a seat from the desk, and a second big screen watches.
+// Anna takes a seat from the desk, a second big screen and somebody without a name watch.
 room('one computer and a phone', { local: true }, ({ r, artist, show, turn, card }) => {
   const anna = r.players.get(r.join('Anna'));
   r.sit(anna, 'blue', true);
@@ -98,6 +98,7 @@ room('one computer and a phone', { local: true }, ({ r, artist, show, turn, card
   const screen = r.players.get(r.addScreen());
   show('snail');
   r.mark(screen, card('neutral'));
+  r.mark(r.players.get(r.watch()), card('blue'));
   r.prompt(anna, 'fox', 1);
   assert(r.seatsOf(artist()).join() === 'red');
 });

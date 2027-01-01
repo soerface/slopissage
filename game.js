@@ -34,6 +34,7 @@ export const QUIPS = [
 
 const MAX_PLAYERS = 30;
 const MAX_SCREENS = 5;
+const MAX_VISITORS = 50;
 const MAX_PROMPT = 300;
 const MAX_SAVED = 60;
 
@@ -101,7 +102,7 @@ export class Room {
       results: this.results,
       touched: this.touched,
       usedWords: [...this.usedWords],
-      players: [...this.players].map(([token, { seen, ...player }]) => [token, { ...player, online: 0 }]),
+      players: [...this.players].map(([token, { seen, left, ...player }]) => [token, { ...player, online: 0 }]),
       game: g && {
         ...g,
         cards: g.cards.map((c) => ({ ...c, marks: [...c.marks] })),
@@ -124,7 +125,7 @@ export class Room {
     room.touched = data.touched ?? Date.now();
     room.usedWords = new Set(data.usedWords);
     room.players = new Map(data.players.map(([token, player]) => [token, {
-      votes: [], ...(player.shared && player.master ? { seats: ['red', 'blue'] } : {}), ...player, online: 0, seen: Date.now(),
+      votes: [], ...(player.shared && player.master ? { seats: ['red', 'blue'] } : {}), ...player, online: 0, seen: Date.now(), left: Date.now(),
     }]));
     if (!data.game) return room;
 
@@ -154,17 +155,61 @@ export class Room {
    * the old seat by giving the same name.
    */
   join(name) {
+    const { clean, same } = this.checkName(name);
+    return same ?? this.add({ name: clean, master: false });
+  }
+
+  /** Returns the tidy name, and the token of whoever had it before. */
+  checkName(name) {
     const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!clean) throw new GameError('Bitte gib einen Namen ein.');
-    const same = [...this.players].find(([, p]) => p.name.toLowerCase() === clean.toLowerCase());
-    if (same) {
-      if (same[1].online) throw new GameError('Den Namen gibt es hier schon.');
-      return same[0];
-    }
-    if (this.players.size >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
+    const [same, owner] = [...this.players].find(([, p]) => p.name.toLowerCase() === clean.toLowerCase()) ?? [];
+    if (owner?.online) throw new GameError('Den Namen gibt es hier schon.');
+    if (!same && [...this.players.values()].filter((p) => p.name).length >= MAX_PLAYERS) throw new GameError('Der Raum ist voll.');
+    return { clean, same };
+  }
+
+  add(more) {
     const token = newId();
-    this.players.set(token, { id: newId(), name: clean, team: null, master: false, sawKey: false, online: 0, seen: Date.now(), votes: [] });
+    this.players.set(token, { id: newId(), name: '', team: null, sawKey: false, online: 0, seen: Date.now(), votes: [], ...more });
     return token;
+  }
+
+  remove(token) {
+    this.unmark(this.players.get(token));
+    this.players.delete(token);
+  }
+
+  /** Adds someone without a name. If there are too many of the kind, those who are gone make room. */
+  addNameless(more, max, kind) {
+    const same = [...this.players].filter(([, p]) => kind(p));
+    if (same.length >= max) {
+      const gone = same.find(([, p]) => !p.online);
+      if (!gone) throw new GameError('Der Raum ist voll.');
+      this.remove(gone[0]);
+    }
+    return this.add(more);
+  }
+
+  /** Someone who only watches, and needs no name for that. Returns the token. */
+  watch() {
+    return this.addNameless({ master: false }, MAX_VISITORS, (p) => this.isVisitor(p));
+  }
+
+  isVisitor(player) {
+    return !player.shared && !player.name;
+  }
+
+  /** Gives a visitor a name, which they need to join a team. */
+  introduce(player, name) {
+    const { clean, same } = this.checkName(name);
+    if (same) this.remove(same); // they are back, on another device
+    player.name = clean;
+  }
+
+  /** Whoever watches can say which cards they would choose, unless they have seen the colours. */
+  mayHint(player) {
+    return !player.shared && !player.team && !player.sawKey;
   }
 
   /**
@@ -175,26 +220,12 @@ export class Room {
    */
   makeLocal() {
     this.local = true;
-    return { artists: this.addWindow({ master: true, seats: ['red', 'blue'] }), guessers: this.addWindow({ master: false }) };
-  }
-
-  /** Nameless, so that nobody can take its place through `join`. */
-  addWindow(more) {
-    const token = newId();
-    this.players.set(token, { id: newId(), name: '', team: null, shared: true, sawKey: more.master, online: 0, seen: Date.now(), votes: [], ...more });
-    return token;
+    return { artists: this.add({ shared: true, master: true, sawKey: true, seats: ['red', 'blue'] }), guessers: this.add({ shared: true, master: false }) };
   }
 
   /** Another big screen, in any room and at any time. Returns its token. */
   addScreen() {
-    const guests = [...this.players].filter(([, p]) => p.guest);
-    if (guests.length >= MAX_SCREENS) {
-      const gone = guests.find(([, p]) => !p.online);
-      if (!gone) throw new GameError('Der Raum ist voll.');
-      this.unmark(gone[1]);
-      this.players.delete(gone[0]);
-    }
-    return this.addWindow({ master: false, guest: true });
+    return this.addNameless({ shared: true, master: false, guest: true }, MAX_SCREENS, (p) => p.guest);
   }
 
   isScreen(player) {
@@ -207,9 +238,9 @@ export class Room {
     return player.shared ? player.seats.filter((team) => !(this.duo && team === 'blue')) : [player.team];
   }
 
-  /** Is anyone here with an own device? */
+  /** Does anyone play along with an own device? */
   get company() {
-    return [...this.players.values()].some((p) => !p.shared);
+    return [...this.players.values()].some((p) => p.name);
   }
 
   teamOf(player) {
@@ -233,7 +264,7 @@ export class Room {
 
   // --- lobby ---
 
-  sit(player, team, master) {
+  sit(player, team, master, name) {
     if (!['red', 'blue', null].includes(team)) throw new GameError('Dieses Team gibt es nicht.');
     this.mayManage(player);
     if (team === 'blue' && this.duo) throw new GameError('Zu zweit gibt es nur ein Team.');
@@ -242,6 +273,8 @@ export class Room {
     const running = this.phase !== 'lobby' && this.phase !== 'over';
     // Whoever has seen the colours can't go back to guessing, but take a free seat of a Slopkünstler.
     if (running && !player.shared && (player.master || (player.sawKey && !master))) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
+    if (running && team && !master && !player.team) throw new GameError('Mitraten kannst du ab der nächsten Runde.');
+    if (this.isVisitor(player)) this.introduce(player, name);
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
       if (current.shared) {
@@ -298,7 +331,7 @@ export class Room {
 
   /** Changes whenever `sleep` does for anyone. */
   sleepers() {
-    return [...this.players.values()].map((p) => this.sleep(p) ?? '').join();
+    return [...this.players.values()].map((p) => this.sleep(p) ?? '').join() + (this.stuck() ?? '');
   }
 
   /**
@@ -306,7 +339,7 @@ export class Room {
    * if there is nobody else, as no one may be near enough to touch them.
    */
   voters(target) {
-    const here = [...this.players.values()].filter((p) => p !== target && p.online && (this.phase === 'lobby' || p.team || p.shared));
+    const here = [...this.players.values()].filter((p) => p !== target && p.online && (p.team || p.shared || (this.phase === 'lobby' && p.name)));
     const people = here.filter((p) => !this.isScreen(p));
     return people.length ? people : here;
   }
@@ -330,6 +363,11 @@ export class Room {
     return this.voters(target).filter((p) => target.votes.includes(p.id)).length;
   }
 
+  /** Lost for so long during a game that the others shouldn't have to wait any longer. */
+  isGone(player) {
+    return Boolean(!player.online && player.left && Date.now() - player.left >= Room.patience);
+  }
+
   /** What the running game lacks to go on, e.g. after somebody has been replaced. */
   stuck() {
     return this.game && this.phase !== 'over' ? this.missing() : null;
@@ -338,6 +376,12 @@ export class Room {
   /** The big screen is only for guessing. */
   mayManage(player) {
     if (this.isScreen(player)) throw new GameError('Dieses Fenster ist nur zum Raten da.');
+  }
+
+  /** Visitors leave the settings and the start to those who play. */
+  mayDecide(player) {
+    this.mayManage(player);
+    if (this.isVisitor(player)) throw new GameError('Bitte gib einen Namen ein.');
   }
 
   set(key, value) {
@@ -400,7 +444,7 @@ export class Room {
     for (const [team, noArtist, noGuesser] of this.settings.mode === 'duo' ? [pair] : [red, blue]) {
       if (!this.master(team)) return noArtist;
       // In front of a big screen people guess for every team. The one that belongs to the computer may still be closed.
-      if (![...this.players.values()].some((p) => (p.shared ? this.isScreen(p) && (!p.guest || p.online || this.game) : p.team === team && !p.master))) {
+      if (![...this.players.values()].some((p) => (p.shared ? this.isScreen(p) && (!p.guest || p.online || this.game) : p.team === team && !p.master && !(this.game && this.isGone(p))))) {
         return noGuesser;
       }
     }
@@ -623,8 +667,9 @@ export class Room {
 
   // --- guessing ---
 
+  /** Chooses a card, or takes that back. Those who only watch can do this too, but never uncover it. */
   mark(player, index) {
-    this.need(player, 'guess', false);
+    if (!this.mayHint(player) || this.phase !== 'guess') this.need(player, 'guess', false);
     const card = this.openCard(index);
     // The desk and the big screens show the same marks, so each can also take away the others'.
     const common = player.shared ? this.windowMarks(card) : [];
@@ -775,8 +820,9 @@ export class Room {
       results: this.results,
       phase: this.phase,
       settings: this.settings,
-      you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master) },
-      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, seats: this.seatsOf(p), shared: Boolean(p.shared), desk: Boolean(p.shared && p.master), online: p.online > 0 })),
+      you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master), mayHint: this.mayHint(player) },
+      visitors: people.filter((p) => this.isVisitor(p) && p.online).length,
+      players: people.filter((p) => !this.isVisitor(p)).map((p) => ({ id: p.id, name: p.name, team: p.team, seats: this.seatsOf(p), shared: Boolean(p.shared), desk: Boolean(p.shared && p.master), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
       stuck: this.stuck(),
       drowsy: this.sleep(player) !== null && (this.phase !== 'lobby' || player.votes.length > 0),
@@ -795,7 +841,8 @@ export class Room {
     const over = this.phase === 'over';
     const names = new Map(people.map((p) => [p.id, p.name]));
     // Windows have no name. That they marked something needs saying only if others could have done it.
-    const marker = (id) => names.get(id) || (this.company && names.has(id));
+    const guessers = new Set(people.filter((p) => p.team || (p.shared && this.company)).map((p) => p.id));
+    const watchers = new Set(people.filter((p) => this.mayHint(p)).map((p) => p.id));
     const published = this.phase === 'guess' || over;
     view.game = {
       turn: g.turn,
@@ -810,7 +857,8 @@ export class Room {
         word: c.word,
         revealed: c.revealed,
         kind: c.revealed || over || artist ? c.kind : null,
-        marks: [...c.marks].filter(marker).map((id) => names.get(id)), // '' for windows
+        marks: [...c.marks].filter((id) => guessers.has(id)).map((id) => names.get(id)), // '' for windows
+        hints: [...c.marks].filter((id) => watchers.has(id)).length, // from those who watch
         marked: player.shared ? this.windowMarks(c).length > 0 : c.marks.has(player.id),
       })),
       // The Slopkünstler see what the other one does, everyone else only what is shown to them.
