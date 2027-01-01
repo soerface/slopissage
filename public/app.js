@@ -123,7 +123,6 @@ function connect(code, token) {
   });
   stream.addEventListener('quit', () => {
     localStorage.removeItem(`local-${code}`);
-    localStorage.removeItem(screenKey(code));
     if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
     const screen = side === 'raten';
     leave();
@@ -150,8 +149,7 @@ async function reconnect(failed) {
   } catch (error) {
     if (stream !== failed) return;
     if (error.status === 403 || error.status === 404) {
-      localStorage.removeItem(side === 'raten' ? screenKey(code) : tokenKey(code));
-      if (side) localStorage.removeItem(`local-${code}`);
+      localStorage.removeItem(side ? `local-${code}` : tokenKey(code));
       if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
       leave();
       return toast(t('Diesen Raum gibt es nicht mehr.'));
@@ -212,24 +210,15 @@ async function enter(path, body) {
 
 // --- playing in front of a big screen ---
 
-const screenKey = (code) => `screen-${code}-${slot}`;
-
-/** Makes this window another big screen of a room that exists already. */
-async function showHere(code) {
-  try {
-    const { token } = await post(`/api/rooms/${code}/join`, { screen: true });
-    localStorage.setItem(screenKey(code), token);
-    location.hash = `leinwand-${code}`;
-  } catch (error) {
-    toast(error.message);
-  }
-}
-
 const localHash = (code, which) => `local-${code}-${which}`;
 
-async function startLocal() {
+const localTokens = (code) => JSON.parse(localStorage.getItem(`local-${code}`)) ?? {};
+
+/** Makes this window the desk, in a new room or in one that exists already. */
+async function startLocal(room) {
+  if (room && localTokens(room).kunst) return (location.hash = localHash(room, 'kunst')); // it has been here before
   try {
-    const { code, artists, guessers } = await post('/api/rooms', { local: true, lang: currentLanguage() });
+    const { code, artists, guessers } = await post(...(room ? [`/api/rooms/${room}/join`, { desk: true }] : ['/api/rooms', { local: true, lang: currentLanguage() }]));
     localStorage.setItem(`local-${code}`, JSON.stringify({ kunst: artists, raten: guessers }));
     localStorage.setItem(lastRoom, localHash(code, 'kunst'));
     location.hash = localHash(code, 'kunst');
@@ -279,10 +268,23 @@ function explainPhone() {
 
 let wantsOnline = false;
 
-const openGuessers = () => {
+/** Opens the window for the big screen. It belongs to this computer, whoever sits there. */
+async function openGuessers() {
+  // At once, because browsers allow it only right after a click.
   const url = `${location.pathname}#${localHash(session.code, 'raten')}`;
-  if (!window.open(url, `slopissage-${session.code}`, 'popup,width=1280,height=800')) toast(t('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.'));
-};
+  const ready = localTokens(session.code).raten;
+  const opened = window.open(ready ? url : '', `slopissage-${session.code}`, 'popup,width=1280,height=800');
+  if (!opened) return toast(t('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.'));
+  if (ready) return;
+  try {
+    const { token } = await post(`/api/rooms/${session.code}/join`, { screen: true });
+    localStorage.setItem(`local-${session.code}`, JSON.stringify({ raten: token }));
+    opened.location.href = url;
+  } catch (error) {
+    opened.close();
+    toast(error.message);
+  }
+}
 
 const screens = () => state.players.filter((p) => p.shared && !p.desk && p.online);
 const company = () => state.players.some((p) => p.name);
@@ -296,7 +298,7 @@ function setup() {
   return `<div class="plaque setup">
     <div><h2>${t('Leinwand')}</h2>
       <p>${t('Zieh das Fenster auf Fernseher, Beamer oder Touchscreen. Dieses hier zeigt den Slopkünstlern die Farben, also gut abschirmen.')}</p></div>
-    ${screens().length ? `<p class="ready">${t('✓ Leinwand ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Leinwand öffnen')}</button>`}</div>`;
+    ${state.you.hasScreen ? `<p class="ready">${t('✓ Leinwand ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Leinwand öffnen')}</button>`}</div>`;
 }
 
 /** Does a team have nobody to guess as long as the big screen is closed? */
@@ -516,6 +518,7 @@ function notices() {
       all.push(`${t('{name} rührt sich nicht mehr.', { name: `<b>${sleeper.name ? esc(sleeper.name) : masterName()}</b>` })} ${voteButton(sleeper)}`);
     }
   }
+  if (you.desk && phase !== 'lobby' && !you.hasScreen) all.push(`<b>${t('Die Leinwand ist zu.')}</b> <button data-do="guessers">${t('Leinwand öffnen')}</button>`);
   if (stuck) all.push(`<b>${t(stuck)}</b> ${you.team ? `<button data-do="lobby">${t('Spiel abbrechen, zurück zur Lobby')}</button>` : ''}`);
   return all.map((html) => `<div class="notice" role="status">${html}</div>`).join('');
 }
@@ -580,7 +583,8 @@ function home() {
         <button type="button" class="main" data-do="watch" data-code="${invited}">${t('Zuschauen')}</button>
         <details><summary>${t('Du hast schon mitgespielt?')}</summary><div>${nameField}<button>${t('Zurück ins Spiel')}</button></div></details>` : `${nameField}
         <button class="main">${t('Raum {code} betreten', { code: invited })}</button>`}
-        ${onPhone() ? '' : `<div class="or">${t('oder')}</div><button type="button" data-do="screen" data-code="${invited}">${t('Nur zeigen, als Leinwand')}</button>`}
+        ${onPhone() ? '' : `<div class="or">${t('oder')}</div><button type="button" data-do="desk" data-code="${invited}">${t('Mit Leinwand spielen')}</button>
+          <p class="hint">${t('Ein eigenes Fenster kommt auf den großen Bildschirm. An diesem hier könnt ihr prompten, wenn ein Platz frei ist.')}</p>`}
         <button type="button" class="quiet" data-do="forget">${t('Zur Startseite')}</button></form>` : `<div class="modes">
         <section class="plaque">
           ${MODE_ART.local}
@@ -640,7 +644,7 @@ function teamPanel(team) {
   const master = artistOf(team);
   const guessers = [...players.filter((p) => p.team === team && !p.seats.length), ...screens().slice(0, 1)];
   const mine = you.seats.includes(team);
-  const free = !master || !master.online || (master.desk && !you.desk);
+  const free = !master || !master.online || (master.desk && !mine);
   return `
     <section class="team ${team}">
       <h2>${state.duo ? (screens().length || you.desk ? t('Euer Team') : t('Ihr zwei')) : t('Team {team}', { team: t(TEAM[team]) })}</h2>
@@ -941,8 +945,7 @@ function below() {
     const shown = game.history.find((h) => h.image === c.image);
     return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'), phase === 'over' ? downloadLink(c) : '');
   }).join('');
-  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2>${phase === 'over' ? `<p class="kept">${t('Bilder mit deinem Herz bleiben in deiner Galerie.')} ${galleryButton()}</p>` : ''}<div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !screens().length
-    ? `<div class="plaque"><p>${t('Die Leinwand ist zu.')}</p><button class="main" data-do="guessers">${t('Leinwand öffnen')}</button></div>` : ''}`;
+  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2>${phase === 'over' ? `<p class="kept">${t('Bilder mit deinem Herz bleiben in deiner Galerie.')} ${galleryButton()}</p>` : ''}<div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}`;
 }
 
 // --- input ---
@@ -996,7 +999,8 @@ function showInvite() {
     ${local ? `<p class="hint">${t('Diese Adresse geht nur auf diesem Gerät. Öffne das Spiel über die IP-Adresse, um andere einzuladen.')}</p>` : ''}
     <button class="main" data-do="copy">${t('Link kopieren')}</button>
     <button data-do="close">${t('Schließen')}</button>
-    <p class="hint">${t('Auch auf einem großen Bildschirm zeigen? Dort den Code eingeben und die Leinwand wählen.')}</p></div>`;
+    ${onPhone() ? `<p class="hint">${t('Auch auf einem großen Bildschirm zeigen? Am Rechner den Code eingeben und „Mit Leinwand spielen“ wählen.')}</p>`
+      : side === 'raten' ? '' : `<button data-do="guessers">${t('Leinwand öffnen')}</button>`}</div>`;
   $('#invite').showModal();
 }
 
@@ -1048,8 +1052,8 @@ const DO = {
   close: (_, button) => button.closest('dialog').close(),
   back: ({ code }) => (location.hash = code),
   invite: showInvite,
-  local: startLocal,
-  screen: ({ code }) => showHere(code),
+  local: () => startLocal(),
+  desk: ({ code }) => startLocal(code),
   guessers: () => (onPhone() ? explainPhone() : openGuessers()),
   anyway: (_, button) => {
     button.closest('dialog').close();
@@ -1126,19 +1130,12 @@ document.addEventListener('keydown', (event) => {
 
 function open() {
   const local = /^#local-([A-Z]{4})-(kunst|raten)$/.exec(location.hash);
-  const tokens = local && JSON.parse(localStorage.getItem(`local-${local[1]}`));
-  side = tokens ? local[2] : null;
-  if (side) return connect(local[1], tokens[side]);
-  const shown = /^#leinwand-([A-Z]{4})$/.exec(location.hash)?.[1];
-  if (shown) {
-    const screen = localStorage.getItem(screenKey(shown));
-    if (!screen) return history.replaceState(null, '', `${location.pathname}${location.search}#${shown}`), open();
-    side = 'raten';
-    return connect(shown, screen);
-  }
+  const token = local && localTokens(local[1])[local[2]];
+  side = token ? local[2] : null;
+  if (side) return connect(local[1], token);
   const code = roomInUrl();
-  const token = code && localStorage.getItem(tokenKey(code));
-  if (token) connect(code, token);
+  const own = code && localStorage.getItem(tokenKey(code));
+  if (own) connect(code, own);
   else {
     render();
     askStudio();

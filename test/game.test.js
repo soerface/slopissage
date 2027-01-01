@@ -887,3 +887,33 @@ test('a game does not wait forever for the last one who could guess', () => {
   for (const p of mates) p.online = 1;
   assert.equal(g.room.stuck(), null);
 });
+
+test('a computer that joins later can do the same as one that was there first', () => {
+  const room = new Room('TEST');
+  const anna = room.players.get(room.join('Anna'));
+  anna.online = 1;
+  room.sit(anna, 'red', true);
+  const { artists, guessers } = room.addDesk();
+  const [desk, screen] = [room.players.get(artists), room.players.get(guessers)];
+  assert.deepEqual(room.seatsOf(desk), ['blue']); // what is still free
+  assert.match(room.missing(), /Raten/); // the big screen is not open yet
+  desk.online = screen.online = 1;
+  startRed(room);
+  assert.ok(room.view(desk).game.cards.every((c) => c.kind));
+  assert.ok(room.view(screen).game.cards.every((c) => c.kind === null));
+  room.prompt(desk, 'x', 1);
+  assert.equal(room.game.next.team, 'blue');
+});
+
+test('a computer that joins during a game sees no colours until it takes a seat', () => {
+  const g = started();
+  const desk = g.room.players.get(g.room.addDesk().artists);
+  desk.online = 1;
+  assert.deepEqual(g.room.seatsOf(desk), []);
+  assert.ok(g.room.view(desk).game.cards.every((c) => c.kind === null));
+  const artist = g.master();
+  assert.throws(() => g.room.sit(desk, artist.team, true), /ist hier schon/);
+  artist.online = 0;
+  g.room.sit(desk, g.turn(), true);
+  g.room.prompt(desk, 'qwertz', 1);
+});

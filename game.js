@@ -34,6 +34,7 @@ export const QUIPS = [
 
 const MAX_PLAYERS = 30;
 const MAX_SCREENS = 5;
+const MAX_DESKS = 5;
 const MAX_VISITORS = 50;
 const MAX_PROMPT = 300;
 const MAX_SAVED = 60;
@@ -220,12 +221,33 @@ export class Room {
    */
   makeLocal() {
     this.local = true;
-    return { artists: this.add({ shared: true, master: true, sawKey: true, seats: ['red', 'blue'] }), guessers: this.add({ shared: true, master: false }) };
+    return this.pair(this.add({ shared: true, master: true, sawKey: true, seats: ['red', 'blue'] }), this.add({ shared: true, master: false }));
   }
 
   /** Another big screen, in any room and at any time. Returns its token. */
   addScreen() {
-    return this.addNameless({ shared: true, master: false, guest: true }, MAX_SCREENS, (p) => p.guest);
+    return this.addNameless({ shared: true, master: false, guest: true }, MAX_SCREENS, (p) => p.guest && !p.master);
+  }
+
+  /**
+   * A computer that joins later, with the same two windows as in `makeLocal`. Before a game its desk takes
+   * the seats that are still free. Later it has to ask for them, as it would see the colours.
+   */
+  addDesk() {
+    const free = this.phase === 'lobby' ? ['red', 'blue'].filter((team) => !this.master(team)) : [];
+    const artists = this.addNameless({ shared: true, master: true, guest: true, seats: free }, MAX_DESKS, (p) => p.guest && p.master);
+    return this.pair(artists, this.addScreen());
+  }
+
+  /** Lets a desk know which big screen belongs to the same computer. */
+  pair(artists, guessers) {
+    this.players.get(artists).screen = this.players.get(guessers).id;
+    return { artists, guessers };
+  }
+
+  /** Is the big screen of this desk open? */
+  hasScreen(desk) {
+    return [...this.players.values()].some((p) => this.isScreen(p) && p.online > 0 && (desk.screen ? p.id === desk.screen : !p.guest));
   }
 
   isScreen(player) {
@@ -820,7 +842,7 @@ export class Room {
       results: this.results,
       phase: this.phase,
       settings: this.settings,
-      you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master), mayHint: this.mayHint(player) },
+      you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master), mayHint: this.mayHint(player), hasScreen: this.hasScreen(player) },
       visitors: people.filter((p) => this.isVisitor(p) && p.online).length,
       players: people.filter((p) => !this.isVisitor(p)).map((p) => ({ id: p.id, name: p.name, team: p.team, seats: this.seatsOf(p), shared: Boolean(p.shared), desk: Boolean(p.shared && p.master), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,

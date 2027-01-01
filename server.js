@@ -333,10 +333,10 @@ async function handle(req, res) {
   room.touched = Date.now();
 
   if (match[2] === 'join' && req.method === 'POST') {
-    const { name, screen, watch } = await readJson(req);
-    const token = screen === true ? room.addScreen() : watch === true ? room.watch() : room.join(name);
+    const { name, desk, screen, watch } = await readJson(req);
+    const tokens = desk === true ? room.addDesk() : { token: screen === true ? room.addScreen() : watch === true ? room.watch() : room.join(name) };
     broadcast(room);
-    return reply(res, 200, { code: room.code, token });
+    return reply(res, 200, { code: room.code, ...tokens });
   }
   if (match[2] === 'events' && req.method === 'GET') {
     const player = room.players.get(url.searchParams.get('token'));
