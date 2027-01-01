@@ -639,23 +639,49 @@ function person(p) {
   return `<li class="${p.online ? '' : 'away'}">${esc(p.name)}${p.id === state.you.id ? ` <small>${t('(du)')}</small>` : ''}${p.online ? '' : ` <small>${t('(weg)')}</small>`}</li>`;
 }
 
+/** A name in the lobby. */
+function chip(p) {
+  const name = !p.shared ? esc(p.name) : !p.desk ? t('Leinwand') : p.id === state.you.id ? t('An diesem Rechner') : t('Am Rechner');
+  return `<li class="${p.id === state.you.id ? 'you' : ''} ${p.online ? '' : 'away'}">${name}${p.online ? '' : ` <small>${t('(weg)')}</small>`}</li>`;
+}
+
+/** The place of the Slopkünstler is also the button to take it. */
+function artistSeat(team) {
+  const { you } = state;
+  const master = artistOf(team);
+  const name = master && (master.desk ? (master.id === you.id ? t('An diesem Rechner') : t('Am Rechner')) : esc(master.name));
+  const seat = (kind, action, small, text) => `<button class="seat ${kind}" ${action} ${kind === 'mine' ? 'aria-pressed="true"' : ''}><small>${small}</small><b>${text}</b></button>`;
+  const sit = `data-do="sit" data-team="${team}"`;
+  if (you.seats.includes(team)) return seat('mine', you.desk ? `${sit} title="${t('Platz wieder freigeben')}"` : 'disabled', t('Slopkünstler'), `✓ ${name}`);
+  if (master?.online && !master.desk) return seat('taken', 'disabled', t('Slopkünstler'), name);
+  // Who is there may be away, or a computer, which leaves the seat to anyone.
+  return seat('', `${sit} data-master="1"`, [t('Slopkünstler'), master && `${name}${master.online ? '' : ` ${t('(weg)')}`}`].filter(Boolean).join(': '), you.desk ? t('Hier am Rechner prompten') : t('Ich prompte'));
+}
+
+/** All buttons are always there and above the names, so that they stay where they are. */
 function teamPanel(team) {
   const { players, you } = state;
   const master = artistOf(team);
   const guessers = [...players.filter((p) => p.team === team && !p.seats.length), ...screens().slice(0, 1)];
-  const mine = you.seats.includes(team);
-  const free = !master || !master.online || (master.desk && !mine);
+  const guesses = you.team === team && !you.master;
   return `
     <section class="team ${team}">
       <h2>${state.duo ? (screens().length || you.desk ? t('Euer Team') : t('Ihr zwei')) : t('Team {team}', { team: t(TEAM[team]) })}</h2>
-      <h3>${t('Slopkünstler')}</h3>
-      <ul>${master ? person(master) : `<li class="empty">${t('noch frei')}</li>`}</ul>
-      ${free && !mine ? `<button data-do="sit" data-team="${team}" data-master="1">${you.desk ? t('Hier am Rechner prompten') : t('Ich prompte')}</button>` : ''}
-      ${state.asleep.filter((s) => s.team === team && master?.online && master.id !== you.id).map(voteButton).join('')}
+      ${artistSeat(team)}
+      ${you.desk ? '' : `<button class="seat low ${guesses ? 'mine' : ''}" ${guesses ? 'disabled aria-pressed="true"' : `data-do="sit" data-team="${team}"`}><b>${guesses ? `✓ ${t('Du rätst')}` : t('Ich rate')}</b></button>`}
       <h3>${t('Rät mit')}</h3>
-      <ul>${guessers.map(person).join('') || `<li class="empty">${t('noch niemand')}</li>`}</ul>
-      ${you.desk || (you.team === team && !mine) ? '' : `<button data-do="sit" data-team="${team}">${t('Ich rate')}</button>`}
+      <ul class="names">${guessers.map(chip).join('') || `<li class="empty">${t('noch niemand')}</li>`}</ul>
+      ${state.asleep.filter((s) => s.team === team && master?.online && master.id !== you.id).map(voteButton).join('')}
     </section>`;
+}
+
+/** Those who only watch, and the button to do so. */
+function watchers() {
+  const { players, you, visitors } = state;
+  const watches = !you.desk && !you.team;
+  return `<section class="watchers">${you.desk ? `<h3>${t('Zuschauer|Überschrift')}</h3>`
+    : `<button class="seat low ${watches ? 'mine' : ''}" ${watches ? 'disabled aria-pressed="true"' : 'data-do="sit" data-team=""'}><b>${watches ? `✓ ${t('Du schaust zu')}` : t('Nur zuschauen')}</b></button>`}
+    <ul class="names">${players.filter((p) => !p.team && !p.shared && p.online).map(chip).join('')}${visitors ? `<li>${t('{n} ohne Namen', { n: visitors })}</li>` : ''}</ul></section>`;
 }
 
 function choice(key, label, options) {
@@ -688,14 +714,13 @@ function settingsBar() {
 const visitors = () => plural(state.visitors, t('Zuschauer|einer'), t('Zuschauer|mehrere'));
 
 function lobby() {
-  const watching = [...state.players.filter((p) => !p.team && !p.shared).map(person), ...(state.visitors ? [`<li>${visitors()}</li>`] : [])];
   const missing = state.missing ? t(state.missing) : state.you.desk && needsScreen() ? t('Die Leinwand ist noch zu.') : '';
   return `
     <div class="lobby">${state.you.desk ? setup() : ''}${visitor() ? `<div class="plaque"><label>${t('Dein Name')} <input id="name" maxlength="20" autocomplete="nickname" value="${esc(localStorage.getItem(`name-${slot}`) ?? '')}"></label>
         <p class="hint">${t('Gib deinen Namen ein und such dir ein Team aus.')}</p></div>` : ''}
       <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>${t('Die Kritikerin')}</h2>
         <div class="art still">${criticArt()}</div><p>${record() || t('Sie wartet schon darauf, eure Ausstellung zu verreißen.')}</p></section>` : teamPanel('blue')}</div>
-      ${watching.length ? `<div class="watching"><h3>${t('Noch ohne Team')}</h3><ul>${watching.join('')}</ul></div>` : ''}
+      ${watchers()}
       ${visitor() ? settingsBar() : `<div class="plaque settings">
         ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')} </div>`}
       <div class="go">
@@ -1014,7 +1039,7 @@ function rememberName() {
 const DO = {
   vote: ({ team }) => act('vote', { team }),
   alive: () => act('alive'),
-  sit: ({ team, master }) => act('sit', { team, master: Boolean(master), ...(visitor() ? { name: rememberName() } : {}) }),
+  sit: ({ team, master }) => act('sit', { team: team || null, master: Boolean(master), ...(visitor() ? { name: rememberName() } : {}) }),
   set: ({ key, value }) => act('set', { key, value: JSON.parse(value) }),
   start: () => act('start'),
   lobby: () => act('lobby'),

@@ -917,3 +917,18 @@ test('a computer that joins during a game sees no colours until it takes a seat'
   g.room.sit(desk, g.turn(), true);
   g.room.prompt(desk, 'qwertz', 1);
 });
+
+test('in the lobby everyone can go back to watching', () => {
+  const { room, desk, people: [a] } = mixed('A');
+  room.sit(a, 'red', true);
+  room.sit(a, null, false);
+  assert.deepEqual([a.team, a.master, a.name], [null, false, 'A']);
+  assert.match(room.missing(), /Rot .* Slopkünstler/); // the desk has lost the seat and can take it again
+  room.sit(desk, 'red', true);
+  room.sit(desk, 'blue', false); // gives one back
+  assert.deepEqual(room.seatsOf(desk), ['red']);
+  room.sit(a, 'blue', true);
+  room.start();
+  assert.throws(() => room.sit(desk, 'red', false), /geht nicht/);
+  assert.throws(() => room.sit(a, null, false), /Farben/);
+});

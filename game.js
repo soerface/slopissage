@@ -291,12 +291,15 @@ export class Room {
     this.mayManage(player);
     if (team === 'blue' && this.duo) throw new GameError('Zu zweit gibt es nur ein Team.');
     master = Boolean(master && team);
-    if (player.shared && !master) throw new GameError('Das geht nicht.');
     const running = this.phase !== 'lobby' && this.phase !== 'over';
+    if (player.shared && !master) { // the desk gives a seat back
+      if (running || !team) throw new GameError('Das geht nicht.');
+      return this.unseat(player, team);
+    }
     // Whoever has seen the colours can't go back to guessing, but take a free seat of a Slopkünstler.
     if (running && !player.shared && (player.master || (player.sawKey && !master))) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
     if (running && team && !master && !player.team) throw new GameError('Mitraten kannst du ab der nächsten Runde.');
-    if (this.isVisitor(player)) this.introduce(player, name);
+    if (team && this.isVisitor(player)) this.introduce(player, name);
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
       if (current.shared) {
