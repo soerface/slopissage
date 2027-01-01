@@ -467,3 +467,8 @@ footer a { color: inherit; }
 
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .4rem .8rem; padding: .5rem 1rem; background: var(--gold); color: var(--ink); border-top: 1px solid var(--gold-dark); }
 .notice button { min-height: 38px; }
+
+/* the guessers' window on a big touchscreen */
+[data-side=raten] button { touch-action: manipulation; user-select: none; }
+[data-side=raten] .flip { inset: auto 3% 4%; height: 29%; font-size: min(11cqi, 19cqb); }
+[data-side=raten] #stage .plaque button { min-height: 0; padding: .45em 1em; font-size: 1em; }

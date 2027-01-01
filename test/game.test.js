@@ -145,7 +145,7 @@ test('settings only take known values', () => {
   }
 });
 
-test('on one computer the artists play for everyone, the other window only shows', () => {
+test('on one computer both windows can guess, but only the artists prompt', () => {
   const room = new Room('TEST');
   room.settings.rerolls = 0;
   const { artists, guessers } = room.makeLocal();
@@ -153,19 +153,24 @@ test('on one computer the artists play for everyone, the other window only shows
   room.start();
   for (let i = 0; i < 2; i++) {
     const turn = room.game.turn;
-    assert.throws(() => room.prompt(guesser, 'qwertz', 1), /nur an/);
+    assert.throws(() => room.prompt(guesser, 'qwertz', 1), /nur zum Raten/);
     room.painted(room.prompt(artist, 'qwertz', 1), ['img']);
-    assert.throws(() => room.reveal(guesser, 0), /nur an/);
-    room.mark(artist, room.game.cards.findIndex((c) => !c.revealed));
-    assert.equal(room.view(guesser).game.cards.filter((c) => c.marked).length, 1);
+    assert.throws(() => room.pass(guesser), /Mindestens/);
+    const open = room.game.cards.findIndex((c) => !c.revealed);
+    const marked = () => room.view(guesser).game.cards.filter((c) => c.marked).length;
+    room.mark(artist, open);
+    assert.equal(marked(), 1);
+    room.mark(guesser, open); // takes away the mark of the other window
+    assert.equal(marked(), 0);
+    room.mark(guesser, open);
     const seen = JSON.stringify(room.view(guesser));
     assert.ok(!seen.includes('qwertz') && room.view(guesser).game.cards.every((c) => c.revealed || c.kind === null));
     assert.ok(room.view(artist).game.cards.every((c) => c.kind));
-    room.reveal(artist, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
+    room.reveal(i ? artist : guesser, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
     assert.notEqual(room.game.turn, turn);
   }
   assert.throws(() => room.join('Besuch'), /einem Rechner/);
-  assert.throws(() => room.mayManage(guesser), /nur an/);
+  assert.throws(() => room.mayManage(guesser), /nur zum Raten/);
   room.mayManage(artist);
 });
 
@@ -467,7 +472,7 @@ test('on one computer the shared window says for which team it works', () => {
   room.start();
   const [first, second] = room.game.turn === 'red' ? ['red', 'blue'] : ['blue', 'red'];
   room.painted(room.prompt(artist, 'one', 1, first), ['a']);
-  assert.throws(() => room.prompt(guesser, 'x', 1, second), /nur an/);
+  assert.throws(() => room.prompt(guesser, 'x', 1, second), /nur zum Raten/);
   assert.throws(() => room.prompt(artist, 'x', 1, 'green'), /Team/);
   room.painted(room.prompt(artist, 'two', 1, second), ['b']);
   assert.ok(!JSON.stringify(room.view(guesser)).includes('two'));
@@ -545,7 +550,7 @@ test('the window on the big screen gives no hearts', () => {
   const { artists, guessers } = room.makeLocal();
   room.start();
   room.painted(room.prompt(room.players.get(artists), 'x', 1), ['a']);
-  assert.throws(() => room.save(room.players.get(guessers), 'a'), /nur an/);
+  assert.throws(() => room.save(room.players.get(guessers), 'a'), /nur zum Raten/);
   room.save(room.players.get(artists), 'a');
   assert.deepEqual(room.view(room.players.get(artists)).game.saved[0].by, []); // nameless, but counted
 });

@@ -166,9 +166,9 @@ export class Room {
   }
 
   /**
-   * For playing on one computer: a window for both Slopkünstler, who also click for the guessers, and
-   * one that only shows the game to them. Each is a player in whichever team has the turn. Nameless, so that nobody can take
-   * their seats through `join`. Returns their tokens.
+   * For playing on one computer: a window for both Slopkünstler, who can also click for the guessers,
+   * and one for everyone who guesses. Each is a player in whichever team has the turn. Nameless, so that
+   * nobody can take their seats through `join`. Returns their tokens.
    */
   makeLocal() {
     this.local = true;
@@ -280,9 +280,9 @@ export class Room {
     return this.game && this.phase !== 'over' ? this.missing() : null;
   }
 
-  /** The guessers' window on one computer only shows the game. */
+  /** The guessers' window on one computer is only for guessing. */
   mayManage(player) {
-    if (player.shared && !player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
+    if (player.shared && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
   }
 
   set(key, value) {
@@ -380,7 +380,7 @@ export class Room {
    * Whoever doesn't have the turn may prepare the next clue. Against the critic there is no other team.
    */
   artistTeam(player, team) {
-    if (!player.master) throw new GameError(player.shared ? 'Dieses Fenster zeigt das Spiel nur an.' : 'Das darf nur der Slopkünstler.');
+    if (!player.master) throw new GameError(player.shared ? 'Dieses Fenster ist nur zum Raten da.' : 'Das darf nur der Slopkünstler.');
     if (!this.game || this.phase === 'over') throw new GameError('Das geht gerade nicht.');
     const own = player.shared ? (team ?? this.game.turn) : player.team;
     if (!['red', 'blue'].includes(own) || (this.duo && own !== 'red')) throw new GameError('Dieses Team gibt es nicht.');
@@ -533,7 +533,7 @@ export class Room {
    * hearts. The Slopkünstler can also give them to pictures that nobody else has seen.
    */
   save(player, image) {
-    if (player.shared && !player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
+    if (player.shared && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
     if (!this.game) throw new GameError('Das geht gerade nicht.');
     const { saved, clue, next, history } = this.game;
     const over = this.phase === 'over';
@@ -567,7 +567,9 @@ export class Room {
   mark(player, index) {
     this.need(player, 'guess', false);
     const card = this.openCard(index);
-    if (!card.marks.delete(player.id)) card.marks.add(player.id);
+    // On one computer both windows show the same marks, so each can also take away the other's.
+    if (player.shared && card.marks.size) card.marks.clear();
+    else if (!card.marks.delete(player.id)) card.marks.add(player.id);
   }
 
   reveal(player, index) {
@@ -660,8 +662,8 @@ export class Room {
     if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
     if (this.teamOf(player) !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
     if (player.shared) {
-      if (!player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
-      return;
+      if (master && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
+      return; // the Slopkünstler may also click for those who guess
     }
     if (player.master !== master) {
       throw new GameError(master ? 'Das darf nur der Slopkünstler.' : 'Slopkünstler raten nicht mit.');

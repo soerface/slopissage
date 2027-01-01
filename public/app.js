@@ -252,8 +252,8 @@ function localLobby() {
     <div class="plaque">
       <h2>${t('An einem Rechner spielen')}</h2>
       <ol>
-        <li>${t('Öffne das Ratefenster und zieh es auf den großen Bildschirm. Es zeigt das Spiel nur an.')}</li>
-        <li>${state.duo ? t('Vor diesem Fenster hier sitzt der Slopkünstler und klickt auch an, was geraten wird.') : t('Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr klickt auch für die, die raten.')}</li>
+        <li>${t('Öffne das Ratefenster und zieh es auf den großen Bildschirm. Auf einem Touchscreen könnt ihr direkt dort raten.')}</li>
+        <li>${state.duo ? t('Vor diesem Fenster hier sitzt der Slopkünstler und kann auch anklicken, was geraten wird.') : t('Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr könnt auch für die klicken, die raten.')}</li>
         <li>${t('Hier seht ihr die Farben der Karten, also gut abschirmen.')}</li>
       </ol>
       ${ready ? `<p class="ready">${t('✓ Ratefenster ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button>`}
@@ -264,7 +264,7 @@ function localLobby() {
   </div>`;
 }
 
-// The guessers' window: only shows, never scrolls, and fills any screen.
+// The guessers' window: fills any screen and never scrolls. On a touchscreen they can guess right there.
 
 const SLIDE = 7000;
 let slide = 0;
@@ -349,7 +349,8 @@ function screenStage() {
   if (phase === 'guess') {
     const left = game.clue.guessesLeft;
     label = `<h2 class="${game.turn}">${guessTitle()}</h2>
-      <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? t('Wort') : t('Wörter')} <small>${t('noch {guesses}', { guesses: plural(left, t('Versuch'), t('Versuche')) })}</small></p>`;
+      <p class="count"><b>${game.clue.number}</b> ${game.clue.number === 1 ? t('Wort') : t('Wörter')} <small>${t('noch {guesses}', { guesses: plural(left, t('Versuch'), t('Versuche')) })}</small></p>
+      ${passButton()}`;
   } else if (phase === 'over') {
     const [title, why] = outcome();
     label = `<h2 class="${game.winner}">${title}</h2><p>${why}</p>${state.duo ? `<p>${record()}</p>` : ''}`;
@@ -842,7 +843,7 @@ function now() {
 
 function board(before) {
   const { game, phase, you } = state;
-  const guessing = phase === 'guess' && you.team === game.turn && (you.shared ? you.master : !you.master);
+  const guessing = phase === 'guess' && you.team === game.turn && (you.shared || !you.master);
   const cards = game.cards.map((card, i) => {
     const fresh = card.revealed && before?.game && before.game.cards[i].word === card.word && !before.game.cards[i].revealed;
     const classes = ['card', card.kind ?? '', card.revealed ? 'revealed' : '', fresh ? 'fresh' : '', card.marked ? 'marked' : card.marks.length ? 'guessed' : ''];
