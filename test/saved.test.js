@@ -9,8 +9,8 @@ const dir = new URL('saved/', import.meta.url);
 function playOn(room) {
   const by = (master) => {
     const team = room.game.turn;
-    const all = [...room.players.values()];
-    return room.local ? all.find((p) => p.master) : all.find((p) => p.team === team && p.master === master);
+    if (master) return room.master(team);
+    return [...room.players.values()].find((p) => p.shared || (p.team === team && !p.master));
   };
   for (let steps = 0; room.phase !== 'over'; steps++) {
     assert.ok(steps < 300, `stuck in ${room.phase}`);

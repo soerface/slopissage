@@ -325,17 +325,20 @@ dialog::backdrop { background: #000c; }
 [data-side=raten] { height: 100dvh; min-height: 0; overflow: hidden; display: flex; flex-direction: column; font-size: clamp(9px, 2.3vmin, 60px); }
 [data-side=raten] #top { flex: none; }
 [data-side=raten] header { flex-wrap: nowrap; padding: .4em 2vw; }
+[data-side=raten] .code { min-height: 0; padding: .3em .7em; }
 [data-side=raten] .score { font-size: 1.5em; }
 [data-side=raten] header .quiet { margin-left: auto; font-size: .8em; min-height: 0; }
 [data-side=raten] main { flex: 1; min-height: 0; width: 100%; max-width: none; margin: 0; padding: 2vmin 2vw; display: grid; gap: 2vmin 2vw; }
 @media (display-mode: fullscreen) { [data-side=raten] header .quiet { visibility: hidden; } }
 
 [data-side=raten][data-screen=lobby] main { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1fr); }
-.welcome { display: grid; align-content: center; gap: 3vmin; text-align: center; }
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 3vmin; text-align: center; }
 [data-side=raten] .title { padding: 9vmin 1rem; }
-[data-side=raten] .title h1 { font-size: min(11vmin, 7vw); }
+[data-side=raten] .title h1 { font-size: min(11vmin, 6vw); }
 [data-side=raten] .title p { font-size: min(5vmin, 3vw); margin-top: 1vmin; }
-[data-side=raten] .soon { font: 600 min(6vmin, 4vw)/1.2 var(--serif); }
+[data-side=raten] .join { display: flex; align-items: center; justify-content: center; gap: 2.5vmin; text-align: left; font-size: min(3vmin, 1.8vw); overflow-wrap: anywhere; }
+.join svg { width: 20vmin; height: 20vmin; border-radius: 3px; flex: none; }
+.join .room { letter-spacing: .12em; font-size: 1.5em; color: #f0cf7e; }
 .howto { align-content: center; padding: 3vmin 4vmin; font-size: min(3.6vmin, 2.1vw); line-height: 1.35; }
 .howto h2 { font-size: 1.6em; }
 .howto ol { gap: .7em; padding-left: 1.5em; }
@@ -472,3 +475,7 @@ footer a { color: inherit; }
 [data-side=raten] button { touch-action: manipulation; user-select: none; }
 [data-side=raten] .flip { inset: auto 3% 4%; height: 29%; font-size: min(11cqi, 19cqb); }
 [data-side=raten] #stage .plaque button { min-height: 0; padding: .45em 1em; font-size: 1em; }
+
+/* the window at the computer, while the other one is on the big screen */
+.setup { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .75rem 1.5rem; }
+@media (max-width: 600px) { .setup { grid-template-columns: minmax(0, 1fr); } }

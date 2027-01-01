@@ -33,6 +33,7 @@ export const QUIPS = [
 ];
 
 const MAX_PLAYERS = 30;
+const MAX_SCREENS = 5;
 const MAX_PROMPT = 300;
 const MAX_SAVED = 60;
 
@@ -58,7 +59,7 @@ export function findForbidden(prompt, words) {
   const tokens = fold(prompt).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const text = ` ${tokens.join(' ')} `;
   for (const word of words) {
-    const w = fold(word);
+    const w = fold(word).split(/[^\p{L}\p{N}]+/u).join(' ');
     const hit = w.includes(' ')
       ? text.includes(` ${w}`)
       : tokens.some((t) => (w.length >= 5 && t.includes(w)) || ENDINGS.some((e) => t === w + e));
@@ -79,7 +80,7 @@ export class Room {
     this.usedWords = new Set();
     this.game = null;
     this.results = []; // of the games against the critic
-    this.local = false; // see makeLocal
+    this.local = false; // opened with makeLocal
     this.touched = Date.now();
   }
 
@@ -122,7 +123,9 @@ export class Room {
     room.results = data.results ?? [];
     room.touched = data.touched ?? Date.now();
     room.usedWords = new Set(data.usedWords);
-    room.players = new Map(data.players.map(([token, player]) => [token, { votes: [], ...player, online: 0, seen: Date.now() }]));
+    room.players = new Map(data.players.map(([token, player]) => [token, {
+      votes: [], ...(player.shared && player.master ? { seats: ['red', 'blue'] } : {}), ...player, online: 0, seen: Date.now(),
+    }]));
     if (!data.game) return room;
 
     const clue = (c) => c && { images: [], image: null, guesses: [], rerollsLeft: 0, again: false, ready: null, wordsLeft: null, job: null, ...c };
@@ -151,7 +154,6 @@ export class Room {
    * the old seat by giving the same name.
    */
   join(name) {
-    if (this.local) throw new GameError('In diesem Raum wird an einem Rechner gespielt.');
     const clean = String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
     if (!clean) throw new GameError('Bitte gib einen Namen ein.');
     const same = [...this.players].find(([, p]) => p.name.toLowerCase() === clean.toLowerCase());
@@ -166,18 +168,48 @@ export class Room {
   }
 
   /**
-   * For playing on one computer: a window for both Slopkünstler, who can also click for the guessers,
-   * and one for everyone who guesses. Each is a player in whichever team has the turn. Nameless, so that
-   * nobody can take their seats through `join`. Returns their tokens.
+   * For playing in front of a big screen: a window at the computer, the desk, and one for the screen.
+   * Each is a player in whichever team has the turn. At the desk sit the Slopkünstler, for a start of both
+   * teams, until somebody takes a seat with an own device. They can also click for the guessers.
+   * Returns the tokens.
    */
   makeLocal() {
     this.local = true;
-    const add = (master) => {
-      const token = newId();
-      this.players.set(token, { id: newId(), name: '', team: null, master, shared: true, sawKey: master, online: 0, seen: Date.now(), votes: [] });
-      return token;
-    };
-    return { artists: add(true), guessers: add(false) };
+    return { artists: this.addWindow({ master: true, seats: ['red', 'blue'] }), guessers: this.addWindow({ master: false }) };
+  }
+
+  /** Nameless, so that nobody can take its place through `join`. */
+  addWindow(more) {
+    const token = newId();
+    this.players.set(token, { id: newId(), name: '', team: null, shared: true, sawKey: more.master, online: 0, seen: Date.now(), votes: [], ...more });
+    return token;
+  }
+
+  /** Another big screen, in any room and at any time. Returns its token. */
+  addScreen() {
+    const guests = [...this.players].filter(([, p]) => p.guest);
+    if (guests.length >= MAX_SCREENS) {
+      const gone = guests.find(([, p]) => !p.online);
+      if (!gone) throw new GameError('Der Raum ist voll.');
+      this.unmark(gone[1]);
+      this.players.delete(gone[0]);
+    }
+    return this.addWindow({ master: false, guest: true });
+  }
+
+  isScreen(player) {
+    return Boolean(player.shared && !player.master);
+  }
+
+  /** The teams that this player prompts for. */
+  seatsOf(player) {
+    if (!player.master) return [];
+    return player.shared ? player.seats.filter((team) => !(this.duo && team === 'blue')) : [player.team];
+  }
+
+  /** Is anyone here with an own device? */
+  get company() {
+    return [...this.players.values()].some((p) => !p.shared);
   }
 
   teamOf(player) {
@@ -196,24 +228,31 @@ export class Room {
   }
 
   master(team) {
-    return [...this.players.values()].find((p) => p.team === team && p.master);
+    return [...this.players.values()].find((p) => this.seatsOf(p).includes(team));
   }
 
   // --- lobby ---
 
   sit(player, team, master) {
     if (!['red', 'blue', null].includes(team)) throw new GameError('Dieses Team gibt es nicht.');
-    if (this.local) throw new GameError('In diesem Raum wird an einem Rechner gespielt.');
+    this.mayManage(player);
     if (team === 'blue' && this.duo) throw new GameError('Zu zweit gibt es nur ein Team.');
     master = Boolean(master && team);
+    if (player.shared && !master) throw new GameError('Das geht nicht.');
     const running = this.phase !== 'lobby' && this.phase !== 'over';
     // Whoever has seen the colours can't go back to guessing, but take a free seat of a Slopkünstler.
-    if (running && (player.master || (player.sawKey && !master))) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
+    if (running && !player.shared && (player.master || (player.sawKey && !master))) throw new GameError('Du kennst die Farben schon und kannst nicht mehr wechseln.');
     const current = master ? this.master(team) : null;
     if (current && current !== player) {
-      if (current.online) throw new GameError('{name} ist hier schon Slopkünstler.', { name: current.name });
-      if (running) current.team = null; // back later, they can only watch
-      current.master = false;
+      if (current.shared) {
+        if (running && current.online) throw new GameError('Am Rechner sitzt hier schon ein Slopkünstler.');
+      } else if (current.online) throw new GameError('{name} ist hier schon Slopkünstler.', { name: current.name });
+      this.unseat(current, team, running); // back later, they can only watch
+    }
+    if (player.shared) {
+      if (current !== player) player.seats = [...player.seats, team];
+      player.sawKey = true;
+      return;
     }
     if (running && player.team && player.team !== team) throw new GameError('Im laufenden Spiel kannst du das Team nicht wechseln.');
     player.team = team;
@@ -221,6 +260,17 @@ export class Room {
     player.votes = [];
     if (running && master) player.sawKey = true;
     this.unmark(player);
+  }
+
+  /** Takes the prompting for a team away from a Slopkünstler, and if they have to `leave` it the team as well. */
+  unseat(player, team, leave) {
+    player.votes = [];
+    if (player.shared) {
+      player.seats = player.seats.filter((seat) => seat !== team);
+      return;
+    }
+    if (leave) player.team = null;
+    player.master = false;
   }
 
   // --- replacing a Slopkünstler who has fallen asleep ---
@@ -236,9 +286,11 @@ export class Room {
    * 'asleep' if the others may replace them, 'drowsy' shortly before that, or else null.
    */
   sleep(player) {
-    if (this.local || !player.master || this.phase === 'over') return null;
+    const seats = this.seatsOf(player);
     const lobby = this.phase === 'lobby';
-    if (!lobby && !(player.team === this.game.turn && ['clue', 'review'].includes(this.phase))) return null;
+    if (!seats.length || this.phase === 'over') return null;
+    if (player.shared && (lobby || !this.company)) return null; // in the lobby anyone can simply take the seat
+    if (!lobby && !(seats.includes(this.game.turn) && ['clue', 'review'].includes(this.phase))) return null;
     const silence = Date.now() - player.seen;
     if (silence >= (player.online ? Room.patience : Room.patience / 6)) return 'asleep';
     return !lobby && silence >= Room.patience * 0.75 ? 'drowsy' : null;
@@ -249,9 +301,14 @@ export class Room {
     return [...this.players.values()].map((p) => this.sleep(p) ?? '').join();
   }
 
-  /** Who decides about `target`: everyone who is there, but during a game no watchers. */
+  /**
+   * Who decides about `target`: everyone who is there, but during a game no watchers. Big screens only
+   * if there is nobody else, as no one may be near enough to touch them.
+   */
   voters(target) {
-    return [...this.players.values()].filter((p) => p !== target && p.online && (this.phase === 'lobby' || p.team));
+    const here = [...this.players.values()].filter((p) => p !== target && p.online && (this.phase === 'lobby' || p.team || p.shared));
+    const people = here.filter((p) => !this.isScreen(p));
+    return people.length ? people : here;
   }
 
   /** Votes for replacing the Slopkünstler of a team, or takes the vote back. More than half of the voters are needed. */
@@ -266,9 +323,7 @@ export class Room {
     }
     target.votes.push(player.id);
     if (this.votesFor(target) * 2 <= voters.length) return;
-    target.votes = [];
-    target.team = null;
-    target.master = false;
+    this.unseat(target, team, true);
   }
 
   votesFor(target) {
@@ -280,9 +335,9 @@ export class Room {
     return this.game && this.phase !== 'over' ? this.missing() : null;
   }
 
-  /** The guessers' window on one computer is only for guessing. */
+  /** The big screen is only for guessing. */
   mayManage(player) {
-    if (player.shared && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
+    if (this.isScreen(player)) throw new GameError('Dieses Fenster ist nur zum Raten da.');
   }
 
   set(key, value) {
@@ -333,19 +388,19 @@ export class Room {
       winner: null,
       reason: null,
     };
-    for (const p of this.players.values()) p.sawKey = p.master;
+    for (const p of this.players.values()) p.sawKey = this.seatsOf(p).length > 0;
     this.phase = 'clue';
   }
 
   missing() {
-    if (this.local) return null;
     // Whole sentences, as they are the keys for the translation.
     const red = ['red', 'Team Rot braucht noch einen Slopkünstler.', 'Team Rot braucht noch jemanden zum Raten.'];
     const blue = ['blue', 'Team Blau braucht noch einen Slopkünstler.', 'Team Blau braucht noch jemanden zum Raten.'];
     const pair = ['red', 'Ihr braucht noch einen Slopkünstler.', 'Ihr braucht noch jemanden zum Raten.'];
     for (const [team, noArtist, noGuesser] of this.settings.mode === 'duo' ? [pair] : [red, blue]) {
       if (!this.master(team)) return noArtist;
-      if (![...this.players.values()].some((p) => p.team === team && !p.master)) {
+      // In front of a big screen people guess for every team. The one that belongs to the computer may still be closed.
+      if (![...this.players.values()].some((p) => (p.shared ? this.isScreen(p) && (!p.guest || p.online || this.game) : p.team === team && !p.master))) {
         return noGuesser;
       }
     }
@@ -353,8 +408,9 @@ export class Room {
   }
 
   toLobby(player) {
-    // On one computer nobody is left behind when the artists stop.
-    if (this.phase !== 'over' && !(player.shared && player.master) && !this.stuck()) throw new GameError('Das Spiel läuft noch.');
+    // At the desk they may stop as long as nobody else plays along.
+    const alone = player.shared && player.master && ![...this.players.values()].some((p) => p.team);
+    if (this.phase !== 'over' && !alone && !this.stuck()) throw new GameError('Das Spiel läuft noch.');
     if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
     if (this.duo && this.phase === 'over') this.swapRoles();
     this.phase = 'lobby';
@@ -376,14 +432,16 @@ export class Room {
   // --- the clue ---
 
   /**
-   * The team that a Slopkünstler works for. On one computer both share a window, which says it.
+   * The team that a Slopkünstler works for. If both sit at the desk, that window says it.
    * Whoever doesn't have the turn may prepare the next clue. Against the critic there is no other team.
    */
   artistTeam(player, team) {
-    if (!player.master) throw new GameError(player.shared ? 'Dieses Fenster ist nur zum Raten da.' : 'Das darf nur der Slopkünstler.');
+    this.mayManage(player);
+    const seats = this.seatsOf(player);
+    if (!seats.length) throw new GameError('Das darf nur der Slopkünstler.');
     if (!this.game || this.phase === 'over') throw new GameError('Das geht gerade nicht.');
-    const own = player.shared ? (team ?? this.game.turn) : player.team;
-    if (!['red', 'blue'].includes(own) || (this.duo && own !== 'red')) throw new GameError('Dieses Team gibt es nicht.');
+    const own = seats.length > 1 ? (team ?? this.game.turn) : seats[0];
+    if (!seats.includes(own)) throw new GameError('Dieses Team gibt es nicht.');
     return own;
   }
 
@@ -533,7 +591,7 @@ export class Room {
    * hearts. The Slopkünstler can also give them to pictures that nobody else has seen.
    */
   save(player, image) {
-    if (player.shared && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
+    this.mayManage(player);
     if (!this.game) throw new GameError('Das geht gerade nicht.');
     const { saved, clue, next, history } = this.game;
     const over = this.phase === 'over';
@@ -543,9 +601,10 @@ export class Room {
       if (!entry.by.size && !over) saved.delete(image); // at the end others are looking at it
       return;
     }
-    const known = player.master ? [clue, next, ...history] : history;
-    const source = known.find((c) => c && [c.image, ...(player.master ? [...c.images, ...(c.job?.images ?? [])] : [])].includes(image));
-    if (!source && !(entry && (over || player.master))) throw new GameError('Das Bild gibt es nicht mehr.');
+    const artist = this.seatsOf(player).length > 0;
+    const known = artist ? [clue, next, ...history] : history;
+    const source = known.find((c) => c && [c.image, ...(artist ? [...c.images, ...(c.job?.images ?? [])] : [])].includes(image));
+    if (!source && !(entry && (over || artist))) throw new GameError('Das Bild gibt es nicht mehr.');
     if (entry) {
       entry.by.add(player.id);
       return;
@@ -567,9 +626,15 @@ export class Room {
   mark(player, index) {
     this.need(player, 'guess', false);
     const card = this.openCard(index);
-    // On one computer both windows show the same marks, so each can also take away the other's.
-    if (player.shared && card.marks.size) card.marks.clear();
+    // The desk and the big screens show the same marks, so each can also take away the others'.
+    const common = player.shared ? this.windowMarks(card) : [];
+    if (common.length) common.forEach((id) => card.marks.delete(id));
     else if (!card.marks.delete(player.id)) card.marks.add(player.id);
+  }
+
+  /** Whose marks on a card were made at the desk or on a big screen. */
+  windowMarks(card) {
+    return [...this.players.values()].filter((p) => p.shared && card.marks.has(p.id)).map((p) => p.id);
   }
 
   reveal(player, index) {
@@ -662,7 +727,7 @@ export class Room {
     if (this.phase !== phase) throw new GameError('Das geht gerade nicht.');
     if (this.teamOf(player) !== this.game.turn) throw new GameError('Dein Team ist gerade nicht dran.');
     if (player.shared) {
-      if (master && !player.master) throw new GameError('Dieses Fenster ist nur zum Raten da.');
+      if (master) this.mayManage(player);
       return; // the Slopkünstler may also click for those who guess
     }
     if (player.master !== master) {
@@ -701,6 +766,8 @@ export class Room {
     const g = this.game;
     const people = [...this.players.values()];
     const team = this.teamOf(player);
+    const seats = this.seatsOf(player);
+    const artist = seats.length > 0;
     const view = {
       code: this.code,
       local: this.local,
@@ -708,14 +775,14 @@ export class Room {
       results: this.results,
       phase: this.phase,
       settings: this.settings,
-      you: { id: player.id, name: player.name, team, master: player.master, shared: Boolean(player.shared) },
-      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, master: p.master, shared: Boolean(p.shared), online: p.online > 0 })),
+      you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master) },
+      players: people.map((p) => ({ id: p.id, name: p.name, team: p.team, seats: this.seatsOf(p), shared: Boolean(p.shared), desk: Boolean(p.shared && p.master), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
       stuck: this.stuck(),
       drowsy: this.sleep(player) !== null && (this.phase !== 'lobby' || player.votes.length > 0),
       asleep: people.filter((p) => this.sleep(p) === 'asleep').map((p) => ({
         name: p.name,
-        team: p.team,
+        team: p.shared ? this.game.turn : p.team,
         votes: this.votesFor(p),
         needed: Math.floor(this.voters(p).length / 2) + 1,
         canVote: this.voters(p).includes(player),
@@ -727,6 +794,8 @@ export class Room {
 
     const over = this.phase === 'over';
     const names = new Map(people.map((p) => [p.id, p.name]));
+    // Windows have no name. That they marked something needs saying only if others could have done it.
+    const marker = (id) => names.get(id) || (this.company && names.has(id));
     const published = this.phase === 'guess' || over;
     view.game = {
       turn: g.turn,
@@ -740,12 +809,12 @@ export class Room {
       cards: g.cards.map((c) => ({
         word: c.word,
         revealed: c.revealed,
-        kind: c.revealed || over || player.master ? c.kind : null,
-        marks: [...c.marks].map((id) => names.get(id)).filter(Boolean),
-        marked: player.shared ? c.marks.size > 0 : c.marks.has(player.id),
+        kind: c.revealed || over || artist ? c.kind : null,
+        marks: [...c.marks].filter(marker).map((id) => names.get(id)), // '' for windows
+        marked: player.shared ? this.windowMarks(c).length > 0 : c.marks.has(player.id),
       })),
       // The Slopkünstler see what the other one does, everyone else only what is shown to them.
-      clue: g.clue && player.master
+      clue: g.clue && artist
         ? { ...this.artistView(g.clue), guessesLeft: this.guessesLeft(), guessed: g.clue.guesses.length }
         : g.clue && published
           ? {
@@ -756,12 +825,12 @@ export class Room {
               prompt: over ? g.clue.prompt : null,
             }
           : null,
-      next: g.next && player.master ? this.artistView(g.next) : null,
+      next: g.next && artist ? this.artistView(g.next) : null,
       // Before the end only the Slopkünstler know that there are pictures that were never shown.
-      saved: [...g.saved].filter(([image]) => over || player.master || g.history.some((c) => c.image === image)).map(([image, entry]) => ({
+      saved: [...g.saved].filter(([image]) => over || artist || g.history.some((c) => c.image === image)).map(([image, entry]) => ({
         image,
         team: entry.team,
-        prompt: over || player.master ? entry.prompt : null,
+        prompt: over || artist ? entry.prompt : null,
         hearts: entry.by.size,
         by: [...entry.by].map((id) => names.get(id)).filter(Boolean),
         mine: entry.by.has(player.id),
@@ -771,7 +840,7 @@ export class Room {
         image: c.image,
         number: c.number,
         guesses: c.guesses,
-        prompt: over || player.master ? c.prompt : null,
+        prompt: over || artist ? c.prompt : null,
       })),
     };
     return view;

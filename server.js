@@ -177,7 +177,7 @@ async function paintJob(room, job) {
   } else {
     room.paintFailed(job);
     for (const [res, player] of streams.get(room.code) ?? []) {
-      if (player.master && (player.shared || player.team === job.team)) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
+      if (room.seatsOf(player).includes(job.team)) send(res, 'problem', 'Die Bild-KI antwortet nicht. Versuch es gleich noch einmal.');
     }
   }
   broadcast(room);
@@ -213,7 +213,8 @@ const ACTIONS = {
   reveal: (room, player, { card }) => room.reveal(player, card),
   pass: (room, player) => room.pass(player),
   quit: (room, player) => {
-    if (!room.local || !player.master) throw new GameError('Das geht nur beim Spielen an einem Rechner.');
+    // The room ends for everyone, so only the desk can do that, and only if nobody else is there.
+    if (!(player.shared && player.master) || room.company) throw new GameError('Das geht nicht.');
     closeRoom(room);
   },
 };
@@ -329,7 +330,8 @@ async function handle(req, res) {
   room.touched = Date.now();
 
   if (match[2] === 'join' && req.method === 'POST') {
-    const token = room.join((await readJson(req)).name);
+    const { name, screen } = await readJson(req);
+    const token = screen === true ? room.addScreen() : room.join(name);
     broadcast(room);
     return reply(res, 200, { code: room.code, token });
   }

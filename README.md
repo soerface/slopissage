@@ -9,6 +9,9 @@ und die anderen sehen nur das Bild und die Anzahl der gemeinten Wörter.
 Gespielt wird mit zwei Teams oder gemeinsam gegen die Kritikerin, jeder am eigenen Gerät oder alle
 zusammen vor einem Fernseher. Die Regeln stehen auf der Startseite.
 
+Beides lässt sich mischen: Vor der Leinwand raten alle laut, gepromptet wird am Rechner, und wer will, kommt mit
+Handy oder von woanders dazu. Auch ein laufendes Spiel lässt sich mit dem Raumcode auf einen großen Bildschirm holen.
+
 *In English: a party game where a bad local image AI paints the clues, in English and German, playable at
 [slopissage.soerface.de](https://slopissage.soerface.de). The language can be switched on the home page.*
 

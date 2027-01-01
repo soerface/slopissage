@@ -10,6 +10,7 @@ if (!name || existsSync(file)) {
   process.exit(1);
 }
 
+const assert = console.assert;
 const saved = {};
 function room(title, settings, play) {
   const r = new Room('TEST');
@@ -84,6 +85,21 @@ room('one computer', { local: true }, ({ r, artist, turn, other, show }) => {
   r.start();
   show('snail');
   r.prompt(artist(other()), 'fox', 1, other());
+});
+
+// Anna takes a seat from the desk, and a second big screen watches.
+room('one computer and a phone', { local: true }, ({ r, artist, show, turn, card }) => {
+  const anna = r.players.get(r.join('Anna'));
+  r.sit(anna, 'blue', true);
+  do {
+    r.toRest();
+    r.start();
+  } while (turn() !== 'red');
+  const screen = r.players.get(r.addScreen());
+  show('snail');
+  r.mark(screen, card('neutral'));
+  r.prompt(anna, 'fox', 1);
+  assert(r.seatsOf(artist()).join() === 'red');
 });
 
 writeFileSync(file, `${JSON.stringify(saved, null, 1)}\n`);

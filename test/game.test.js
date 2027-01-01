@@ -169,7 +169,6 @@ test('on one computer both windows can guess, but only the artists prompt', () =
     room.reveal(i ? artist : guesser, room.game.cards.findIndex((c) => c.kind === 'neutral' && !c.revealed));
     assert.notEqual(room.game.turn, turn);
   }
-  assert.throws(() => room.join('Besuch'), /einem Rechner/);
   assert.throws(() => room.mayManage(guesser), /nur zum Raten/);
   room.mayManage(artist);
 });
@@ -343,6 +342,7 @@ test('findForbidden', () => {
   assert.equal(findForbidden('three dogs', ['Hund', 'dog']), 'dog');
   assert.equal(findForbidden('Feuerwehrauto', ['Feuer']), 'Feuer');
   assert.equal(findForbidden('a red traffic light', ['traffic light']), 'traffic light');
+  assert.equal(findForbidden('a big band-aid!', ['band-aid']), 'band-aid');
   assert.equal(findForbidden('spring in a teapot', ['ring', 'tea', 'pot']), null);
   assert.equal(findForbidden('a grumpy wizard', ['king']), null);
 });
@@ -666,4 +666,142 @@ test('in the lobby everyone who is there votes', () => {
   room.vote(c, 'red');
   room.sit(c, 'red', true);
   assert.equal(room.master('red'), c);
+});
+
+/** The desk and its big screen, and some people with their own devices. */
+function mixed(...names) {
+  const room = new Room('TEST');
+  const { artists, guessers } = room.makeLocal();
+  const [desk, screen] = [room.players.get(artists), room.players.get(guessers)];
+  const people = names.map((name) => room.players.get(room.join(name)));
+  for (const p of room.players.values()) p.online = 1;
+  return { room, desk, screen, people, card: (kind) => room.game.cards.findIndex((c) => c.kind === kind && !c.revealed) };
+}
+
+/** Starts with the red team. */
+function startRed(room) {
+  for (;;) {
+    room.start();
+    if (room.game.turn === 'red') return;
+    room.toRest();
+  }
+}
+
+test('whoever prompts on their own device takes the seat from the desk', () => {
+  const { room, desk, screen, people: [jonas], card } = mixed('Jonas');
+  assert.deepEqual(room.seatsOf(desk), ['red', 'blue']);
+  room.sit(jonas, 'blue', true);
+  assert.deepEqual([room.seatsOf(desk), room.seatsOf(jonas)], [['red'], ['blue']]);
+  assert.throws(() => room.sit(desk, 'blue', true), /Jonas/);
+  assert.equal(room.missing(), null); // in front of the big screen they guess for both
+  startRed(room);
+
+  room.painted(room.prompt(desk, 'one', 1, 'blue'), ['a']); // whatever it claims, it has only red
+  assert.equal(room.game.clue.team, 'red');
+  room.show(desk, 0);
+  room.painted(room.prompt(jonas, 'two', 1), ['b']);
+  room.reveal(screen, card('neutral'));
+  assert.equal(room.game.turn, 'blue');
+  room.show(jonas, 0);
+  room.reveal(screen, card('blue'));
+  assert.ok(room.view(screen).game.cards.every((c) => c.revealed || c.kind === null));
+});
+
+test('the desk sees no colours if both prompt elsewhere', () => {
+  const { room, desk, people: [a, b] } = mixed('A', 'B');
+  room.sit(a, 'red', true);
+  room.sit(b, 'blue', true);
+  startRed(room);
+  room.prompt(a, 'qwertz', 1).images.push('secret');
+  const seen = JSON.stringify(room.view(desk));
+  assert.ok(!seen.includes('qwertz') && !seen.includes('secret') && room.view(desk).game.cards.every((c) => c.kind === null));
+  assert.throws(() => room.prompt(desk, 'x', 1, 'blue'), /nur der Slopkünstler/);
+  assert.throws(() => room.sit(desk, 'red', true), /A ist hier/);
+  a.online = 0;
+  room.sit(desk, 'red', true); // somebody has to go on
+  assert.ok(room.view(desk).game.cards.every((c) => c.kind));
+  assert.equal(a.master, false);
+});
+
+test('nobody can take a seat at the desk during a game, unless it is gone', () => {
+  const { room, desk, people: [a] } = mixed('A');
+  room.start();
+  assert.throws(() => room.sit(a, 'red', true), /Am Rechner/);
+  desk.online = 0;
+  room.sit(a, 'red', true);
+  assert.deepEqual(room.seatsOf(desk), ['blue']);
+});
+
+test('the desk can stop a game only if nobody else plays along', () => {
+  const { room, desk, people: [a] } = mixed('A');
+  room.start();
+  room.toLobby(desk); // someone who only watches doesn't count
+  room.sit(a, 'red', false);
+  room.start();
+  assert.throws(() => room.toLobby(desk), /läuft noch/);
+});
+
+test('others can replace a desk that has fallen asleep', () => {
+  const { room, desk, people: [a] } = mixed('A');
+  room.sit(a, 'red', false);
+  startRed(room);
+  fallAsleep(desk);
+  assert.deepEqual(room.view(a).asleep.map(({ team, needed }) => [team, needed]), [['red', 1]]); // the big screen has no say
+  room.vote(a, 'red');
+  assert.deepEqual(room.seatsOf(desk), ['blue']);
+  assert.match(room.stuck(), /Slopkünstler/);
+});
+
+test('a big screen can join any room at any time', () => {
+  const g = started({ rerolls: 0 });
+  const screen = g.room.players.get(g.room.addScreen());
+  screen.online = 1;
+  g.clue(2);
+  const turn = g.turn();
+  const open = g.find('neutral');
+  g.room.mark(g.guesser(), open);
+  g.room.mark(screen, open);
+  const marks = (player) => g.room.view(player).game.cards[open];
+  assert.deepEqual(marks(g.guesser()).marks, [g.guesser().name, '']);
+  g.room.mark(screen, open); // takes away only its own
+  assert.deepEqual([marks(screen).marks, marks(screen).marked], [[g.guesser().name], false]);
+  for (const act of [() => g.room.sit(screen, turn, true), () => g.room.prompt(screen, 'x', 1), () => g.room.save(screen, 'x')]) assert.throws(act, /nur zum Raten/);
+  g.room.reveal(screen, open);
+  assert.notEqual(g.turn(), turn); // and now it guesses for the others
+  assert.equal(g.room.view(screen).you.team, g.turn());
+  assert.throws(() => g.room.toLobby(screen), /läuft noch/);
+});
+
+test('with a big screen two Slopkünstler are enough, but it has to be there', () => {
+  const room = new Room('TEST');
+  const [a, b] = ['A', 'B'].map((name) => room.players.get(room.join(name)));
+  room.sit(a, 'red', true);
+  room.sit(b, 'blue', true);
+  assert.match(room.missing(), /Raten/);
+  const screen = room.players.get(room.addScreen());
+  assert.match(room.missing(), /Raten/);
+  screen.online = 1;
+  room.start();
+  screen.online = 0;
+  assert.equal(room.stuck(), null); // it may only have lost the connection
+});
+
+test('big screens that are gone make room for new ones', () => {
+  const room = new Room('TEST');
+  const tokens = Array.from({ length: 5 }, () => room.addScreen());
+  for (const p of room.players.values()) p.online = 1;
+  assert.throws(() => room.addScreen(), /voll/);
+  room.players.get(tokens[2]).online = 0;
+  room.addScreen();
+  assert.deepEqual([room.players.size, room.players.has(tokens[2])], [5, false]);
+});
+
+test('against the critic the desk or somebody else prompts', () => {
+  const { room, desk, people: [a] } = mixed('A');
+  room.set('mode', 'duo');
+  assert.deepEqual(room.seatsOf(desk), ['red']);
+  room.sit(a, 'red', true);
+  assert.deepEqual(room.seatsOf(desk), []);
+  room.start();
+  room.prompt(a, 'x', 1);
 });

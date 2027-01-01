@@ -57,7 +57,7 @@ const lastRoom = `room-${slot}`;
 const tokenKey = (code) => `token-${code}-${slot}`;
 const roomInUrl = () => (/^#([A-Za-z]{4})$/.exec(location.hash)?.[1] ?? '').toUpperCase();
 
-// Playing on one computer: this window is for the Slopkünstler ('kunst') or the guessers ('raten').
+// Playing in front of a big screen: this window is the desk of the Slopkünstler ('kunst') or the big screen ('raten').
 let side = null;
 
 let state = null;
@@ -123,6 +123,7 @@ function connect(code, token) {
   });
   stream.addEventListener('quit', () => {
     localStorage.removeItem(`local-${code}`);
+    localStorage.removeItem(screenKey(code));
     if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
     const screen = side === 'raten';
     leave();
@@ -149,7 +150,8 @@ async function reconnect(failed) {
   } catch (error) {
     if (stream !== failed) return;
     if (error.status === 403 || error.status === 404) {
-      localStorage.removeItem(tokenKey(code));
+      localStorage.removeItem(side === 'raten' ? screenKey(code) : tokenKey(code));
+      if (side) localStorage.removeItem(`local-${code}`);
       if (localStorage.getItem(lastRoom)?.includes(code)) localStorage.removeItem(lastRoom);
       leave();
       return toast(t('Diesen Raum gibt es nicht mehr.'));
@@ -183,7 +185,20 @@ async function enter(create) {
   }
 }
 
-// --- playing on one computer ---
+// --- playing in front of a big screen ---
+
+const screenKey = (code) => `screen-${code}-${slot}`;
+
+/** Makes this window another big screen of a room that exists already. */
+async function showHere(code) {
+  try {
+    const { token } = await post(`/api/rooms/${code}/join`, { screen: true });
+    localStorage.setItem(screenKey(code), token);
+    location.hash = `leinwand-${code}`;
+  } catch (error) {
+    toast(error.message);
+  }
+}
 
 const localHash = (code, which) => `local-${code}-${which}`;
 
@@ -232,7 +247,7 @@ function explainPhone() {
     <p>${t('Du bist anscheinend am Handy. Dort könnt ihr {online} spielen, auch wenn ihr zusammensitzt: Jeder nimmt das eigene Handy.', { online: `<b>${t('online')}</b>` })}</p>
     <button class="main" data-do="online">${t('Online spielen')}</button>
     <button data-do="close">${t('Schließen')}</button>
-    <button class="quiet" data-do="anyway">${t('Ratefenster trotzdem öffnen')}</button></div>`;
+    <button class="quiet" data-do="anyway">${t('Leinwand trotzdem öffnen')}</button></div>`;
   $('#phone').showModal();
   $('#phone').scrollTop = 0;
 }
@@ -244,25 +259,22 @@ const openGuessers = () => {
   if (!window.open(url, `slopissage-${session.code}`, 'popup,width=1280,height=800')) toast(t('Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.'));
 };
 
-const otherWindow = () => state.players.find((p) => p.shared && p.id !== state.you.id);
+const screens = () => state.players.filter((p) => p.shared && !p.desk && p.online);
+const company = () => state.players.some((p) => !p.shared);
 
-function localLobby() {
-  const ready = otherWindow().online;
-  return `<div class="lobby">
-    <div class="plaque">
-      <h2>${t('An einem Rechner spielen')}</h2>
-      <ol>
-        <li>${t('Öffne das Ratefenster und zieh es auf den großen Bildschirm. Auf einem Touchscreen könnt ihr direkt dort raten.')}</li>
-        <li>${state.duo ? t('Vor diesem Fenster hier sitzt der Slopkünstler und kann auch anklicken, was geraten wird.') : t('Vor diesem Fenster hier sitzen beide Slopkünstler. Ihr könnt auch für die klicken, die raten.')}</li>
-        <li>${t('Hier seht ihr die Farben der Karten, also gut abschirmen.')}</li>
-      </ol>
-      ${ready ? `<p class="ready">${t('✓ Ratefenster ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button>`}
-    </div>
-    <div class="plaque settings">${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')}</div>
-    <div class="go"><button class="main" data-do="start" ${ready ? '' : 'disabled'}>${t('Spiel starten')}</button>
-      <p>${ready ? t('Es kann losgehen.') : t('Es fehlt noch das Ratefenster.')}</p></div>
-  </div>`;
+/** The Slopkünstler of a team, which may be the window at the computer. */
+const artistOf = (team) => state.players.find((p) => p.seats.includes(team));
+
+/** What is different in the lobby of the window at the computer. */
+function setup() {
+  return `<div class="plaque setup">
+    <div><h2>${t('Leinwand')}</h2>
+      <p>${t('Zieh das Fenster auf Fernseher, Beamer oder Touchscreen. Dieses hier zeigt den Slopkünstlern die Farben, also gut abschirmen.')}</p></div>
+    ${screens().length ? `<p class="ready">${t('✓ Leinwand ist offen')}</p>` : `<button class="main" data-do="guessers">${t('Leinwand öffnen')}</button>`}</div>`;
 }
+
+/** Does a team have nobody to guess as long as the big screen is closed? */
+const needsScreen = () => !screens().length && (state.duo ? ['red'] : ['red', 'blue']).some((team) => !state.players.some((p) => p.team === team && !p.seats.length));
 
 // The guessers' window: fills any screen and never scrolls. On a touchscreen they can guess right there.
 
@@ -284,7 +296,8 @@ function screenLobby() {
   return `
     <section class="welcome">
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>${t('KI-Kunst zum Fremdschämen')}</p></div></div>
-      <p class="soon">${t('Gleich geht es los')}</p>
+      <div class="join">${qrSvg(t('QR-Code zum Mitspielen'), 16)}
+        <div><p>${t('Mitspielen am eigenen Gerät')}</p><b>${esc(location.host)}</b><p>${t('Raum')} <b class="room">${state.code}</b></p></div></div>
     </section>
     <section class="plaque howto">
       <h2>${t('So wird gespielt')}</h2>
@@ -429,7 +442,7 @@ function render(before) {
   put('#top', state ? topBar() : '');
   if (state && side === 'raten') return renderScreen(before);
   if (screen === 'home') put('#main', home());
-  if (screen === 'lobby') put('#main', state.local ? localLobby() : lobby());
+  if (screen === 'lobby') put('#main', lobby());
   if (screen === 'play') {
     put('#main', `<section id="stage"><div id="now"></div><div id="work"></div><div id="other"></div></section><section id="board"></section><section id="options" aria-label="${t('Einstellungen')}"></section><section id="below"></section>`);
     put('#now', now());
@@ -438,7 +451,7 @@ function render(before) {
     if (draft !== null && $('#prompt') && $('#prompt').value !== draft) $('#prompt').value = draft;
     showNumbers();
     showChosen();
-    put('#options', state.local ? '' : settingsBar());
+    put('#options', state.you.desk ? '' : settingsBar());
     put('#board', board(before));
     put('#below', below());
   }
@@ -473,8 +486,8 @@ function notices() {
   const all = [];
   if (drowsy) all.push(`<b>${t('Bist du noch da?')}</b> ${t('Alle warten auf dich. Sonst können die anderen dich gleich ersetzen.')} <button data-do="alive">${t('Ich bin da')}</button>`);
   if (phase !== 'lobby') {
-    for (const sleeper of asleep.filter((s) => !(you.master && s.team === you.team))) {
-      all.push(`${t('{name} rührt sich nicht mehr.', { name: `<b>${esc(sleeper.name)}</b>` })} ${voteButton(sleeper)}`);
+    for (const sleeper of asleep.filter((s) => !you.seats.includes(s.team))) {
+      all.push(`${t('{name} rührt sich nicht mehr.', { name: `<b>${sleeper.name ? esc(sleeper.name) : masterName()}</b>` })} ${voteButton(sleeper)}`);
     }
   }
   if (stuck) all.push(`<b>${t(stuck)}</b> ${you.team ? `<button data-do="lobby">${t('Spiel abbrechen, zurück zur Lobby')}</button>` : ''}`);
@@ -483,18 +496,19 @@ function notices() {
 
 function topBar() {
   const { game, code, you } = state;
-  const role = you.shared ? t('Slopkünstler') : !you.team ? t('schaut zu') : you.master ? (state.duo ? t('Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[you.team]) })) : state.duo ? t('rät') : t('Team {team}', { team: t(TEAM[you.team]) });
+  const role = you.seats.length ? (state.duo || you.seats.length > 1 ? t('Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[you.seats[0]]) }))
+    : you.desk || !you.team ? t('schaut zu') : state.duo ? t('rät') : t('Team {team}', { team: t(TEAM[you.team]) });
   return `
     <header>
-      ${state.local ? '' : `<button class="code" data-do="invite" title="${t('Andere einladen')}"><small>${t('Raum')}</small> ${code}</button>`}
+      <button class="code" data-do="invite" title="${t('Andere einladen')}"><small>${t('Raum')}</small> ${code}</button>
       ${game ? `<div class="score">
         <span class="red">${game.left.red}<small> ${state.duo ? t('Eure') : t('Rot')}</small></span>
         <span class="blue">${game.left.blue}<small> ${state.duo ? t('Kritikerin') : t('Blau')}</small></span>
       </div>` : ''}
-      ${side === 'raten' ? '' : `<div class="me">${esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
+      ${side === 'raten' ? '' : `<div class="me">${you.desk ? t('An diesem Rechner') : esc(you.name)}<small class="${you.team ?? ''}">${role}</small></div>`}
       ${side === 'raten' ? '' : `<button class="quiet sound" data-do="sound" aria-pressed="${!muted()}" aria-label="${t('Ton')}" title="${muted() ? t('Ton einschalten') : t('Ton ausschalten')}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9z" fill="currentColor"/><path d="${muted() ? 'M16 9l6 6M22 9l-6 6' : 'M16 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`}
-      ${side === 'raten' ? `<button class="quiet" data-do="fullscreen">${t('Vollbild')}</button>` : !state.local ? `<button class="quiet" data-do="leave">${t('Verlassen')}</button>` : game ? `<button class="quiet" data-do="stop">${t('Spiel beenden')}</button>`
+      ${side === 'raten' ? `<button class="quiet" data-do="fullscreen">${t('Vollbild')}</button>` : !you.desk || (game ? state.players.some((p) => p.team) : company()) ? `<button class="quiet" data-do="leave">${t('Verlassen')}</button>` : game ? `<button class="quiet" data-do="stop">${t('Spiel beenden')}</button>`
         : `<button class="quiet" data-do="quit">${t('Slopissage beenden')}</button>`}
     </header>
     <p class="lost">${t('Verbindung unterbrochen, ich versuche es weiter.')}</p>
@@ -537,17 +551,18 @@ function home() {
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? t('Zurück zum Spiel an diesem Rechner') : t('Zurück in Raum {code}', { code: last })}</button>` : ''}
       ${invited ? `<form class="plaque" data-form="join">${nameField}
         <button class="main">${t('Raum {code} betreten', { code: invited })}</button>
+        ${onPhone() ? '' : `<div class="or">${t('oder')}</div><button type="button" data-do="screen" data-code="${invited}">${t('Nur zeigen, als Leinwand')}</button>`}
         <button type="button" class="quiet" data-do="forget">${t('Zur Startseite')}</button></form>` : `<div class="modes">
         <section class="plaque">
           ${MODE_ART.local}
-          <h2>${t('An einem Rechner')}</h2>
-          <p>${t('Ihr sitzt alle zusammen. Ein Fenster kommt auf den Fernseher oder die Leinwand, vor dem anderen sitzen die beiden Slopkünstler.')}</p>
+          <h2>${t('Vor der Leinwand')}</h2>
+          <p>${t('Ihr sitzt zusammen und ratet laut. Ein Fenster kommt auf Fernseher, Beamer oder Touchscreen, am anderen wird gepromptet.')}</p>
           <ul class="needs">
             <li>${t('Ein Rechner mit zweitem Bildschirm')}</li>
             <li>${t('Ab zwei Leuten, besser mehr')}</li>
-            <li>${t('Kein Raumcode, keine Handys')}</li>
+            <li>${t('Wer will, kommt mit eigenem Gerät dazu')}</li>
           </ul>
-          <button class="main" data-do="local">${t('Lokal spielen')}</button>
+          <button class="main" data-do="local">${t('Mit Leinwand spielen')}</button>
         </section>
         <form class="plaque" data-form="create">
           ${MODE_ART.online}
@@ -586,24 +601,26 @@ function home() {
 }
 
 function person(p) {
+  if (p.shared) return `<li class="${p.online ? '' : 'away'}">${!p.desk ? t('Leinwand') : p.id === state.you.id ? t('An diesem Rechner') : t('Am Rechner')}${p.online ? '' : ` <small>${t('(weg)')}</small>`}</li>`;
   return `<li class="${p.online ? '' : 'away'}">${esc(p.name)}${p.id === state.you.id ? ` <small>${t('(du)')}</small>` : ''}${p.online ? '' : ` <small>${t('(weg)')}</small>`}</li>`;
 }
 
 function teamPanel(team) {
   const { players, you } = state;
-  const master = players.find((p) => p.team === team && p.master);
-  const guessers = players.filter((p) => p.team === team && !p.master);
-  const here = you.team === team;
+  const master = artistOf(team);
+  const guessers = [...players.filter((p) => p.team === team && !p.seats.length), ...screens().slice(0, 1)];
+  const mine = you.seats.includes(team);
+  const free = !master || !master.online || (master.desk && !you.desk);
   return `
     <section class="team ${team}">
-      <h2>${state.duo ? t('Ihr zwei') : t('Team {team}', { team: t(TEAM[team]) })}</h2>
+      <h2>${state.duo ? (screens().length || you.desk ? t('Euer Team') : t('Ihr zwei')) : t('Team {team}', { team: t(TEAM[team]) })}</h2>
       <h3>${t('Slopkünstler')}</h3>
       <ul>${master ? person(master) : `<li class="empty">${t('noch frei')}</li>`}</ul>
-      ${(!master || !master.online) && !(here && you.master) ? `<button data-do="sit" data-team="${team}" data-master="1">${t('Ich prompte')}</button>` : ''}
+      ${free && !mine ? `<button data-do="sit" data-team="${team}" data-master="1">${you.desk ? t('Hier am Rechner prompten') : t('Ich prompte')}</button>` : ''}
       ${state.asleep.filter((s) => s.team === team && master?.online && master.id !== you.id).map(voteButton).join('')}
       <h3>${t('Rät mit')}</h3>
       <ul>${guessers.map(person).join('') || `<li class="empty">${t('noch niemand')}</li>`}</ul>
-      ${here && !you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Ich rate')}</button>`}
+      ${you.desk || (you.team === team && !mine) ? '' : `<button data-do="sit" data-team="${team}">${t('Ich rate')}</button>`}
     </section>`;
 }
 
@@ -635,17 +652,18 @@ function settingsBar() {
 }
 
 function lobby() {
-  const watching = state.players.filter((p) => !p.team);
+  const watching = state.players.filter((p) => !p.team && !p.shared);
+  const missing = state.missing ? t(state.missing) : state.you.desk && needsScreen() ? t('Die Leinwand ist noch zu.') : '';
   return `
-    <div class="lobby">
+    <div class="lobby">${state.you.desk ? setup() : ''}
       <div class="teams">${teamPanel('red')}${state.duo ? `<section class="team blue"><h2>${t('Die Kritikerin')}</h2>
         <div class="art still">${criticArt()}</div><p>${record() || t('Sie wartet schon darauf, eure Ausstellung zu verreißen.')}</p></section>` : teamPanel('blue')}</div>
       ${watching.length ? `<div class="watching"><h3>${t('Noch ohne Team')}</h3><ul>${watching.map(person).join('')}</ul></div>` : ''}
       <div class="plaque settings">
         ${settings().map(([key, [label, options]]) => choice(key, label, options)).join('')} </div>
       <div class="go">
-        <button class="main" data-do="start" ${state.missing ? 'disabled' : ''}>${t('Spiel starten')}</button>
-        <p>${t(state.missing ?? t('Alle da, es kann losgehen.'))}</p>
+        <button class="main" data-do="start" ${missing ? 'disabled' : ''}>${t('Spiel starten')}</button>
+        <p>${missing || t('Alle da, es kann losgehen.')}</p>
         <button data-do="invite">${t('Andere einladen')}</button>
       </div>
     </div>`;
@@ -676,12 +694,11 @@ function findWork() {
   work = null;
   if (!game || !you.master || side === 'raten' || ['over', 'critic'].includes(phase)) return;
   const active = ['clue', 'painting', 'review'].includes(phase);
-  if (you.team === game.turn && active) work = { team: you.team, clue: game.clue, step: phase, active: true };
-  else if (!duo && (you.shared || you.team !== game.turn)) {
-    // On one computer there is only one keyboard, so the other one starts when the first is done.
-    if (you.shared && active) return;
-    work = { team: you.shared ? enemy(game.turn) : you.team, clue: game.next, step: game.next?.step ?? 'clue', active: false };
-  } else return;
+  // If both share the keyboard at the desk, the other one starts when the first is done.
+  const other = you.seats.find((team) => team !== game.turn);
+  if (you.seats.includes(game.turn) && active) work = { team: game.turn, clue: game.clue, step: phase, active: true };
+  else if (!duo && other) work = { team: other, clue: game.next, step: game.next?.step ?? 'clue', active: false };
+  else return;
 
   const key = [state.code, game.cards[0].word, work.team, game.history.filter((c) => c.team === work.team).length].join();
   if (key !== workKey) {
@@ -750,7 +767,7 @@ function meanwhile() {
     <div><h2 class="turn ${game.turn}">${guess ? guessTitle() : turnTitle()}</h2>
       <p>${doing}</p>
       ${clue && phase !== 'clue' ? `<p class="hint">${t('Prompt: {prompt}', { prompt: esc(clue.prompt) })}</p>` : ''}
-      ${guess && you.shared ? `<p class="hint">${t('Klickt hier an, was euer Team ruft, und deckt es auf.')}</p>${passButton()}` : ''}</div>
+      ${guess && you.desk ? `<p class="hint">${t('Klickt hier an, was euer Team ruft, und deckt es auf.')}</p>${passButton()}` : ''}</div>
     ${!guess && clue && phase !== 'clue' ? thumbs(clue.images) : ''}</div>`;
 }
 
@@ -758,7 +775,7 @@ function meanwhile() {
 function otherArtist() {
   const { game, you, phase } = state;
   const { next } = game;
-  if (!next || you.shared || next.team === you.team || phase === 'over') return '';
+  if (!next || you.seats.includes(next.team) || phase === 'over') return '';
   const doing = {
     clue: () => t('Es gibt gleich einen neuen Prompt.'),
     painting: () => t('Die KI malt: {done} von {count} Bildern fertig.', { done: next.images.length, count: next.count }),
@@ -774,7 +791,7 @@ function promptForm() {
   const words = game.cards.filter((c) => c.kind === team && !c.revealed);
   return `
     <form class="plaque prompt ${team}" data-form="prompt">
-      <h2>${you.shared && !state.duo ? t(active ? 'Team {team} promptet' : 'Team {team} arbeitet vor', { team: t(TEAM[team]) }) : t(team === 'red' ? t('Deine Wörter sind rot') : t('Deine Wörter sind blau'))}</h2>
+      <h2>${you.seats.length > 1 ? t(active ? 'Team {team} promptet' : 'Team {team} arbeitet vor', { team: t(TEAM[team]) }) : t(team === 'red' ? t('Deine Wörter sind rot') : t('Deine Wörter sind blau'))}</h2>
       <p class="own">${words.map((c) => `<span class="chip ${team}">${esc(c.word)}</span>`).join(' ')}</p>
       ${active ? '' : `<p class="hint">${t('Ihr seid noch nicht dran, aber du kannst schon vorarbeiten.')}</p>`}
       ${state.duo ? `<p class="hint">${game.critic.words?.length ? `${t('Die Kritikerin hat zuletzt aufgedeckt: {words}.', { words: game.critic.words.map(esc).join(', ') })} ` : ''}${t('Nach diesem Zug deckt sie {cards} auf, {left} hat sie noch.', { cards: plural(game.critic.next, t('Karte'), t('Karten')), left: game.left.blue })}</p>` : ''}
@@ -794,26 +811,27 @@ const passButton = () => `<button data-do="pass" ${state.game.clue.guessed ? '' 
 
 /** Who writes the prompts for the team that has the turn. */
 function masterName() {
-  const { game, players, local, duo } = state;
-  if (local) return duo ? t('Der Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[game.turn]) });
-  return esc(players.find((p) => p.team === game.turn && p.master)?.name ?? t('Der Slopkünstler'));
+  const { game, duo } = state;
+  const master = artistOf(game.turn);
+  if (master?.desk) return duo ? t('Der Slopkünstler') : t('Slopkünstler {team}', { team: t(TEAM[game.turn]) });
+  return master ? esc(master.name) : t('Der Slopkünstler');
 }
 
 function now() {
   const { game, phase, you, players } = state;
   const { clue } = game;
-  const master = players.find((p) => p.team === game.turn && p.master);
-  const takeOver = !state.local && !you.master && you.team !== enemy(game.turn) && (!master || !master.online)
+  const master = artistOf(game.turn);
+  const takeOver = (you.desk ? !you.seats.includes(game.turn) : !you.master && you.team !== enemy(game.turn)) && (!master || !master.online)
     ? `<div class="plaque"><p>${master ? t('{name} ist gerade weg.', { name: masterName() }) : t('Wer übernimmt das Prompten?')}</p><button class="main" data-do="sit" data-team="${game.turn}" data-master="1">${t('Als Slopkünstler übernehmen')}</button></div>` : '';
 
   if (phase === 'over') {
     const [title, why] = outcome();
-    const swap = state.duo && !state.local && players.filter((p) => p.team === 'red').length === 2;
+    const swap = state.duo && players.filter((p) => p.team === 'red').length === 2;
     const critic = state.duo && game.winner === 'blue' ? `<div class="frame"><div class="art still">${criticArt()}</div></div>` : '';
     return `${critic || (clue?.image ? picture(clue.image) : '')}
       <div class="plaque result ${game.winner}"><h2>${title}</h2><p>${why}</p>
       ${state.duo ? `<p class="hint">${record()}</p>` : ''}
-      ${state.duo && state.local ? `<p>${t('Tauscht jetzt die Plätze.')}</p>` : ''}
+      ${state.duo && you.desk && you.master ? `<p>${t('Tauscht jetzt die Plätze.')}</p>` : ''}
       ${you.team ? `<button class="main" data-do="lobby">${swap ? t('Neue Runde, Rollen getauscht') : t('Neue Runde')}</button>` : ''}</div>`;
   }
   if (phase === 'critic') {
@@ -821,8 +839,8 @@ function now() {
       <div class="plaque"><h2>${t('Die Kritikerin ist dran')}</h2><p class="quip">${t('„{quip}“', { quip: esc(t(game.critic.quip)) })}</p><p>${criticText()}</p></div>`;
   }
   if (work?.active) return '';
-  if (work) return meanwhile();
-  if (!master && !state.local && ['clue', 'review'].includes(phase)) return empty(turnTitle(), t('Gerade hat niemand den Pinsel in der Hand.')) + takeOver;
+  if (work) return meanwhile() + takeOver;
+  if (!master && ['clue', 'review'].includes(phase)) return empty(turnTitle(), t('Gerade hat niemand den Pinsel in der Hand.')) + takeOver;
   if (phase === 'clue') return empty(turnTitle(), t('{name} denkt sich einen Prompt aus.', { name: masterName() })) + takeOver;
   if (phase === 'painting') {
     return `<div class="frame"><div class="blank painting"><i></i><strong>${t('Die KI malt')}</strong><span>${t('Erwartet nicht zu viel.')}</span></div></div>`;
@@ -848,7 +866,7 @@ function board(before) {
     const fresh = card.revealed && before?.game && before.game.cards[i].word === card.word && !before.game.cards[i].revealed;
     const classes = ['card', card.kind ?? '', card.revealed ? 'revealed' : '', fresh ? 'fresh' : '', card.marked ? 'marked' : card.marks.length ? 'guessed' : ''];
     const size = card.word.length > 10 ? 'long' : card.word.length > 7 ? 'medium' : '';
-    const marks = card.marks.length ? `<span class="marks">${card.marks.map(esc).join(', ')}</span>` : '';
+    const marks = card.marks.length ? `<span class="marks">${card.marks.map((name) => (name ? esc(name) : t('Leinwand'))).join(', ')}</span>` : '';
     const label = `<span class="word ${size}">${esc(card.word)}</span>`;
     const kind = { red: t('rot'), blue: t('blau'), neutral: t('neutral'), black: t('schwarze Karte') }[card.kind];
     const face = `${label}${marks}${kind ? `<span class="sr">, ${kind}${card.revealed ? `, ${t('aufgedeckt')}` : ''}</span>` : ''}`;
@@ -857,7 +875,7 @@ function board(before) {
          ${card.marked ? `<button class="flip" data-do="reveal" data-card="${i}">${t('Aufdecken')}</button>` : ''}`
       : `<div class="face">${face}</div>`}</div>`;
   });
-  const own = you.master && phase !== 'over' ? `own-${you.team}` : '';
+  const own = you.master && phase !== 'over' ? `own-${you.seats.length > 1 ? game.turn : you.seats[0]}` : '';
   return `<div class="cards ${own} ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
 }
 
@@ -866,9 +884,9 @@ const downloadLink = ({ image, prompt }) => `<a class="download" href="/img/${im
 
 function below() {
   const { game, phase, players, you } = state;
-  const people = state.local ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? t('Ihr') : t('Team {team}', { team: t(TEAM[team]) })}</h3><ul>${players
-    .filter((p) => p.team === team).sort((a, b) => b.master - a.master)
-    .map((p) => person(p).replace('</li>', p.master ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
+  const people = !company() ? '' : (state.duo ? ['red'] : ['red', 'blue']).map((team) => `<div class="${team}"><h3>${state.duo ? t('Ihr') : t('Team {team}', { team: t(TEAM[team]) })}</h3><ul>${players
+    .filter((p) => p.team === team || p.seats.includes(team)).sort((a, b) => b.seats.length - a.seats.length).concat(screens().slice(0, 1))
+    .map((p) => person(p).replace('</li>', p.seats.length ? ` <small>${t('promptet')}</small></li>` : '</li>')).join('')}</ul>
     ${you.team || you.master ? '' : `<button data-do="sit" data-team="${team}">${t('Hier mitraten')}</button>`}</div>`).join('');
   const past = phase === 'guess' ? game.history.slice(0, -1) : game.history; // the current one hangs in the frame
   const fans = (c) => (c.hearts ? `<span class="fans">${HEART} ${c.by.length ? c.by.map(esc).join(', ') : c.hearts}</span>` : '');
@@ -886,8 +904,8 @@ function below() {
     const shown = game.history.find((h) => h.image === c.image);
     return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'), phase === 'over' ? downloadLink(c) : '');
   }).join('');
-  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2>${phase === 'over' ? `<p class="kept">${t('Bilder mit deinem Herz bleiben in deiner Galerie.')} ${galleryButton()}</p>` : ''}<div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
-    ? `<div class="plaque"><p>${t('Das Ratefenster ist zu.')}</p><button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button></div>` : ''}`;
+  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2>${phase === 'over' ? `<p class="kept">${t('Bilder mit deinem Herz bleiben in deiner Galerie.')} ${galleryButton()}</p>` : ''}<div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !screens().length
+    ? `<div class="plaque"><p>${t('Die Leinwand ist zu.')}</p><button class="main" data-do="guessers">${t('Leinwand öffnen')}</button></div>` : ''}`;
 }
 
 // --- input ---
@@ -925,18 +943,23 @@ async function copy(text) {
   }
 }
 
-function showInvite() {
+function qrSvg(alt, margin) {
   const qr = qrcode(0, 'M');
   qr.addData(inviteLink());
   qr.make();
+  return qr.createSvgTag({ cellSize: 8, margin, scalable: true, alt });
+}
+
+function showInvite() {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
   $('#invite').innerHTML = `<div class="plaque">
     <h2>${t('Raum {code}', { code: session.code })}</h2>
-    ${qr.createSvgTag({ cellSize: 8, margin: 32, scalable: true, alt: t('QR-Code zum Mitspielen') })}
+    ${qrSvg(t('QR-Code zum Mitspielen'), 32)}
     <p class="link">${esc(inviteLink())}</p>
     ${local ? `<p class="hint">${t('Diese Adresse geht nur auf diesem Gerät. Öffne das Spiel über die IP-Adresse, um andere einzuladen.')}</p>` : ''}
     <button class="main" data-do="copy">${t('Link kopieren')}</button>
-    <button data-do="close">${t('Schließen')}</button></div>`;
+    <button data-do="close">${t('Schließen')}</button>
+    <p class="hint">${t('Auch auf einem großen Bildschirm zeigen? Dort den Code eingeben und die Leinwand wählen.')}</p></div>`;
   $('#invite').showModal();
 }
 
@@ -981,6 +1004,7 @@ const DO = {
   back: ({ code }) => (location.hash = code),
   invite: showInvite,
   local: startLocal,
+  screen: ({ code }) => showHere(code),
   guessers: () => (onPhone() ? explainPhone() : openGuessers()),
   anyway: (_, button) => {
     button.closest('dialog').close();
@@ -1021,7 +1045,7 @@ for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, u
 // A Slopkünstler who is only thinking still moves something now and then. See Room.sleep.
 let lastSign = 0;
 function signOfLife() {
-  if (!state?.you.master || state.you.shared || !session) return;
+  if (!state?.you.master || !company() || !session) return;
   if (Date.now() - lastSign < (state.drowsy ? 1000 : 20_000)) return;
   lastSign = Date.now();
   post(`/api/rooms/${session.code}/act`, { token: session.token, type: 'alive' }).catch(() => {});
@@ -1058,6 +1082,13 @@ function open() {
   const tokens = local && JSON.parse(localStorage.getItem(`local-${local[1]}`));
   side = tokens ? local[2] : null;
   if (side) return connect(local[1], tokens[side]);
+  const shown = /^#leinwand-([A-Z]{4})$/.exec(location.hash)?.[1];
+  if (shown) {
+    const screen = localStorage.getItem(screenKey(shown));
+    if (!screen) return history.replaceState(null, '', `${location.pathname}${location.search}#${shown}`), open();
+    side = 'raten';
+    return connect(shown, screen);
+  }
   const code = roomInUrl();
   const token = code && localStorage.getItem(tokenKey(code));
   if (token) connect(code, token);
