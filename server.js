@@ -197,7 +197,12 @@ const ACTIONS = {
     room.start();
     metrics.games.add(1, { mode: room.game.duo ? 'duo' : 'teams', local: room.local });
   },
-  lobby: (room, player) => room.toLobby(player),
+  lobby: (room, player) => {
+    const stopped = room.phase !== 'over';
+    room.toLobby(player);
+    if (!stopped) return;
+    for (const [res, other] of streams.get(room.code) ?? []) if (other !== player) send(res, 'stopped', { name: player.name });
+  },
   prompt: (room, player, { prompt, number, team }) => {
     if (!studio.open) throw new GameError('Das Atelier hat gerade geschlossen, niemand kann malen.');
     if (studio.full) {

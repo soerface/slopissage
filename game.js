@@ -12,8 +12,8 @@ export class GameError extends Error {
   }
 }
 
-export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true };
-const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true] };
+export const DEFAULT_SETTINGS = { mode: 'teams', critic: 'strict', lang: 'de', quality: 'bad', pictures: 1, rerolls: 1, openWords: true, showCode: true };
+const SETTINGS = { mode: ['teams', 'duo'], critic: ['mild', 'strict', 'brutal'], lang: ['de', 'en'], quality: ['good', 'bad', 'worst'], pictures: [1, 2, 4], rerolls: [0, 1, 3], openWords: [false, true], showCode: [false, true] };
 
 /** How many cards the critic uncovers after turn number `round`, from 0 on. */
 const CRITIC = { mild: () => 1, strict: (round) => 1 + (round % 2), brutal: () => 2 };
@@ -477,9 +477,8 @@ export class Room {
   }
 
   toLobby(player) {
-    // At the desk they may stop as long as nobody else plays along.
-    const alone = player.shared && player.master && ![...this.players.values()].some((p) => p.team);
-    if (this.phase !== 'over' && !alone && !this.stuck()) throw new GameError('Das Spiel läuft noch.');
+    // Whoever plays can also stop the game for everyone. They are asked whether they are sure.
+    if (this.phase !== 'over' && this.isScreen(player) && !this.stuck()) throw new GameError('Das Spiel läuft noch.');
     if (!this.teamOf(player)) throw new GameError('Das entscheiden die Teams.');
     if (this.duo && this.phase === 'over') this.swapRoles();
     this.phase = 'lobby';
@@ -846,7 +845,7 @@ export class Room {
       phase: this.phase,
       settings: this.settings,
       you: { id: player.id, name: player.name, team, master: artist, seats, shared: Boolean(player.shared), desk: Boolean(player.shared && player.master), mayHint: this.mayHint(player), hasScreen: this.hasScreen(player) },
-      visitors: people.filter((p) => this.isVisitor(p) && p.online).length,
+      visitors: people.filter((p) => !p.shared && !p.team && p.online).length,
       players: people.filter((p) => !this.isVisitor(p)).map((p) => ({ id: p.id, name: p.name, team: p.team, seats: this.seatsOf(p), shared: Boolean(p.shared), desk: Boolean(p.shared && p.master), online: p.online > 0 })),
       missing: this.phase === 'lobby' ? this.missing() : null,
       stuck: this.stuck(),

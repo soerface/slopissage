@@ -300,9 +300,12 @@ test('a picture for an abandoned game is dropped, a failed one can be retried', 
   assert.equal(g.room.phase, 'lobby');
 });
 
-test('nobody can stop a running game, watchers not even a finished one', () => {
+test('only those who play can stop a game, watchers not even a finished one', () => {
   const g = started();
-  for (const player of [g.watcher, g.p.red, g.p.redMaster]) assert.throws(() => g.room.toLobby(player), /läuft noch/);
+  assert.throws(() => g.room.toLobby(g.watcher), /entscheiden die Teams/);
+  g.room.toLobby(g.p.red);
+  assert.equal(g.room.phase, 'lobby');
+  g.room.start();
   g.clue();
   g.room.reveal(g.guesser(), g.find('black'));
   assert.throws(() => g.room.toLobby(g.watcher), /Teams/);
@@ -639,13 +642,11 @@ test('votes of people who have left do not count', () => {
 test('as a pair one vote is enough, and the game can be stopped if nobody is left to guess', () => {
   const g = duo();
   for (const p of [g.a, g.b]) p.online = 1;
-  assert.throws(() => g.room.toLobby(g.b), /läuft noch/);
   fallAsleep(g.a);
   g.room.vote(g.b, 'red');
   assert.match(g.room.view(g.b).stuck, /Slopkünstler/);
   g.room.sit(g.a, 'red', true); // woke up and takes the free seat again
   assert.equal(g.room.stuck(), null);
-  assert.throws(() => g.room.toLobby(g.b), /läuft noch/);
   fallAsleep(g.a);
   g.room.vote(g.b, 'red');
   g.room.sit(g.b, 'red', true);
@@ -732,15 +733,6 @@ test('nobody can take a seat at the desk during a game, unless it is gone', () =
   assert.deepEqual(room.seatsOf(desk), ['blue']);
 });
 
-test('the desk can stop a game only if nobody else plays along', () => {
-  const { room, desk, people: [a] } = mixed('A');
-  room.start();
-  room.toLobby(desk); // someone who only watches doesn't count
-  room.sit(a, 'red', false);
-  room.start();
-  assert.throws(() => room.toLobby(desk), /läuft noch/);
-});
-
 test('others can replace a desk that has fallen asleep', () => {
   const { room, desk, people: [a] } = mixed('A');
   room.sit(a, 'red', false);
@@ -824,7 +816,7 @@ test('whoever comes during a game watches without a name, and shows what they wo
   assert.throws(() => g.room.sit(g.watcher, g.turn(), false), /nächsten Runde/);
   assert.equal(a.name, '');
   assert.ok(g.room.view(a).game.cards.every((c) => c.kind === null));
-  assert.equal(g.room.view(a).visitors, 2);
+  assert.equal(g.room.view(a).visitors, 2); // the other one is not online
   g.room.reveal(g.guesser(), open);
   assert.equal(card(a).hints, 0);
 });

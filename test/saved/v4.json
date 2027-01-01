@@ -10,17 +10,18 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "lobby",
   "results": [],
-  "touched": 1798821403623,
+  "touched": 1798823548822,
   "usedWords": [],
   "players": [
    [
-    "6d6XNdDetIgxBfmh",
+    "hYPT2hwkUJFSIBN6",
     {
-     "id": "I2GKo6TToDlqkQki",
+     "id": "UKvtLTA2ag88nivs",
      "name": "Anna",
      "team": "red",
      "sawKey": false,
@@ -30,9 +31,9 @@
     }
    ],
    [
-    "Ewi5TDKLGZDBNngf",
+    "58SPb3r1IFAMJ3GJ",
     {
-     "id": "GDBmQDWowa8aB_l5",
+     "id": "sDKcqOPFIbKsQsOp",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -42,9 +43,9 @@
     }
    ],
    [
-    "nLKZrKAEU1hxcwbt",
+    "rHWy32RpM6s8M3mL",
     {
-     "id": "CHHtphYHnPaAHQtw",
+     "id": "w9Xe6ZmYkDWuPKvd",
      "name": "Cem",
      "team": "blue",
      "sawKey": false,
@@ -54,9 +55,9 @@
     }
    ],
    [
-    "AxasQqA9JVWtu4xN",
+    "s1SmSid6-RuOlkpK",
     {
-     "id": "dY89EE1VlrFVfyYs",
+     "id": "Urb-Lrxo3lAeNpvP",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -79,43 +80,44 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "clue",
   "results": [],
-  "touched": 1798821403624,
+  "touched": 1798823548823,
   "usedWords": [
-   "Bock",
-   "Auge",
-   "Fingerhut",
-   "Klappe",
-   "Spur",
-   "Quelle",
-   "Sirene",
-   "Rezept",
-   "Nadel",
-   "Schleuder",
-   "Welle",
-   "Arm",
-   "Golf",
-   "Steinbock",
-   "Nagel",
-   "Heft",
-   "Umschlag",
-   "Schloss",
-   "Absatz",
-   "Platte",
-   "Lager",
-   "Zirkel",
-   "Mine",
-   "Mutter",
-   "Salat"
+   "Speicher",
+   "Glocke",
+   "Toast",
+   "Gabel",
+   "Schimmel",
+   "Schein",
+   "Pickel",
+   "Puppe",
+   "Veilchen",
+   "Netz",
+   "Ton",
+   "Geist",
+   "Bank",
+   "Zug",
+   "Brause",
+   "Sack",
+   "Erde",
+   "Schlag",
+   "Kapsel",
+   "Hering",
+   "Löwe",
+   "Riegel",
+   "Pfeil",
+   "Eichel",
+   "Hahn"
   ],
   "players": [
    [
-    "Q7Cg6LeCMOSB97uR",
+    "cyoRYZ8ajZkgzdpo",
     {
-     "id": "eIqDfAtkl1kxNXbS",
+     "id": "hCBh9xBu-KIcExX2",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -125,9 +127,9 @@
     }
    ],
    [
-    "mS-PMiyQCkoBUK4N",
+    "XUFWT7fytidHgIr-",
     {
-     "id": "_Sr6UGxW0oPXtrrW",
+     "id": "ZLATLmYLgQRX06_2",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -137,9 +139,9 @@
     }
    ],
    [
-    "gWQGbXT_v-OOIV_b",
+    "_a4Gw9ZyxbEkFz6H",
     {
-     "id": "iFc8cokC8lMif0pG",
+     "id": "Wvnjm7IDv_YIu0uk",
      "name": "Cem",
      "team": "blue",
      "sawKey": true,
@@ -149,9 +151,9 @@
     }
    ],
    [
-    "7wppuQsQr_wDZwdr",
+    "aPS9HWB3dvycAEMU",
     {
-     "id": "D8JbpRJfJOyOzVni",
+     "id": "ZFYQUEcmMdjlSfQE",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -168,271 +170,273 @@
    "turn": "blue",
    "cards": [
     {
-     "word": "Bock",
+     "word": "Speicher",
      "forbidden": [
-      "Bock",
-      "billy goat",
-      "buck"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Auge",
-     "forbidden": [
-      "Auge",
-      "eye"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Fingerhut",
-     "forbidden": [
-      "Fingerhut",
-      "thimble",
-      "foxglove"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Klappe",
-     "forbidden": [
-      "Klappe",
-      "flap",
-      "clapperboard"
+      "Speicher",
+      "attic",
+      "memory"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Spur",
+     "word": "Glocke",
      "forbidden": [
-      "Spur",
-      "track",
-      "lane"
+      "Glocke",
+      "bell"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Quelle",
+     "word": "Toast",
      "forbidden": [
-      "Quelle",
-      "spring",
-      "source"
+      "Toast",
+      "toast"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Sirene",
+     "word": "Gabel",
      "forbidden": [
-      "Sirene",
-      "siren"
+      "Gabel",
+      "fork"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schimmel",
+     "forbidden": [
+      "Schimmel",
+      "mould",
+      "mold",
+      "white horse"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schein",
+     "forbidden": [
+      "Schein",
+      "banknote",
+      "shine"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Pickel",
+     "forbidden": [
+      "Pickel",
+      "pimple",
+      "ice axe"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Puppe",
+     "forbidden": [
+      "Puppe",
+      "doll",
+      "pupa"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Rezept",
+     "word": "Veilchen",
      "forbidden": [
-      "Rezept",
-      "recipe",
-      "prescription"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Nadel",
-     "forbidden": [
-      "Nadel",
-      "needle"
+      "Veilchen",
+      "violet",
+      "black eye"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schleuder",
+     "word": "Netz",
      "forbidden": [
-      "Schleuder",
-      "slingshot",
-      "spin dryer"
+      "Netz",
+      "net",
+      "web"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Welle",
+     "word": "Ton",
      "forbidden": [
-      "Welle",
-      "wave"
+      "Ton",
+      "clay",
+      "sound"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Geist",
+     "forbidden": [
+      "Geist",
+      "ghost",
+      "mind"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Bank",
+     "forbidden": [
+      "Bank",
+      "bank",
+      "bench"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Arm",
+     "word": "Zug",
      "forbidden": [
-      "Arm",
-      "arm",
-      "poor"
+      "Zug",
+      "train",
+      "draught"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Brause",
+     "forbidden": [
+      "Brause",
+      "shower",
+      "lemonade"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Sack",
+     "forbidden": [
+      "Sack",
+      "sack"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Erde",
+     "forbidden": [
+      "Erde",
+      "earth",
+      "soil"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schlag",
+     "forbidden": [
+      "Schlag",
+      "blow",
+      "punch"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kapsel",
+     "forbidden": [
+      "Kapsel",
+      "capsule"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Hering",
+     "forbidden": [
+      "Hering",
+      "herring",
+      "tent peg"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Löwe",
+     "forbidden": [
+      "Löwe",
+      "lion",
+      "leo"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Riegel",
+     "forbidden": [
+      "Riegel",
+      "bolt",
+      "candy bar"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Pfeil",
+     "forbidden": [
+      "Pfeil",
+      "arrow",
+      "dart"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Eichel",
+     "forbidden": [
+      "Eichel",
+      "acorn"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Hahn",
+     "forbidden": [
+      "Hahn",
+      "rooster",
+      "tap",
+      "faucet"
      ],
      "kind": "black",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Golf",
-     "forbidden": [
-      "Golf",
-      "golf",
-      "gulf"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Steinbock",
-     "forbidden": [
-      "Steinbock",
-      "ibex",
-      "capricorn"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Nagel",
-     "forbidden": [
-      "Nagel",
-      "nail"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Heft",
-     "forbidden": [
-      "Heft",
-      "notebook",
-      "handle"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Umschlag",
-     "forbidden": [
-      "Umschlag",
-      "envelope",
-      "compress"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schloss",
-     "forbidden": [
-      "Schloss",
-      "castle",
-      "lock"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Absatz",
-     "forbidden": [
-      "Absatz",
-      "heel",
-      "paragraph"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Platte",
-     "forbidden": [
-      "Platte",
-      "record",
-      "plate"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Lager",
-     "forbidden": [
-      "Lager",
-      "camp",
-      "warehouse"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Zirkel",
-     "forbidden": [
-      "Zirkel",
-      "compass"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mine",
-     "forbidden": [
-      "Mine",
-      "mine",
-      "pencil lead"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mutter",
-     "forbidden": [
-      "Mutter",
-      "mother",
-      "nut"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Salat",
-     "forbidden": [
-      "Salat",
-      "salad",
-      "lettuce"
-     ],
-     "kind": "blue",
      "revealed": false,
      "marks": []
     }
@@ -456,43 +460,44 @@
    "quality": "bad",
    "pictures": 4,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "painting",
   "results": [],
-  "touched": 1798821403624,
+  "touched": 1798823548823,
   "usedWords": [
-   "Perle",
-   "Krebs",
-   "Stich",
-   "Schraube",
-   "Käfer",
-   "Hörnchen",
-   "Raster",
-   "Kohle",
-   "Rasen",
-   "Stoff",
-   "Mutter",
-   "Balken",
-   "Kanone",
-   "Band",
-   "Heide",
-   "Schicht",
-   "Reifen",
-   "Kanal",
-   "Drachen",
-   "Zapfen",
-   "Tonne",
-   "Scheibe",
-   "Platz",
-   "Becken",
-   "Elf"
+   "Stollen",
+   "Speicher",
+   "Keks",
+   "Maschine",
+   "Kanzel",
+   "Kippe",
+   "Tau",
+   "Kessel",
+   "Zirkel",
+   "Hamburger",
+   "Schuppen",
+   "Blitz",
+   "Boden",
+   "Korb",
+   "Börse",
+   "Wurm",
+   "Marke",
+   "Besen",
+   "Säule",
+   "Stuhl",
+   "Pinsel",
+   "Absatz",
+   "Ass",
+   "Steuer",
+   "Strudel"
   ],
   "players": [
    [
-    "WoRu7wn38smnOEs1",
+    "hnfY7iqbNpAbcZLS",
     {
-     "id": "HId_ROxXPXaHUhnQ",
+     "id": "ewiPA85oPutvlL1A",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -502,9 +507,9 @@
     }
    ],
    [
-    "blSwZKy11HIRtO1S",
+    "bcmTQQ41zf1TJxBb",
     {
-     "id": "RL7fqeRoIlPb9PHu",
+     "id": "KSdrVBB6HZqzRQWU",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -514,9 +519,9 @@
     }
    ],
    [
-    "UD_WUH3de01BLrJx",
+    "f502Yt7hwGjnHMdc",
     {
-     "id": "6_Ai0VUONv9bXKko",
+     "id": "liLgT282QJC3WyQF",
      "name": "Cem",
      "team": "blue",
      "sawKey": true,
@@ -526,9 +531,9 @@
     }
    ],
    [
-    "mBql2HDoMpOjX_RM",
+    "gyDJhb2VsOS0ZCh0",
     {
-     "id": "VdZMNBRzC1W0Osmc",
+     "id": "kmH2s_oqQHQjMhHs",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -542,286 +547,279 @@
    "duo": false,
    "round": 0,
    "critic": null,
-   "turn": "blue",
+   "turn": "red",
    "cards": [
     {
-     "word": "Perle",
+     "word": "Stollen",
      "forbidden": [
-      "Perle",
-      "pearl"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Krebs",
-     "forbidden": [
-      "Krebs",
-      "crab",
-      "cancer"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Stich",
-     "forbidden": [
-      "Stich",
-      "sting",
-      "stitch",
-      "engraving"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schraube",
-     "forbidden": [
-      "Schraube",
-      "screw"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Käfer",
-     "forbidden": [
-      "Käfer",
-      "beetle"
+      "Stollen",
+      "tunnel",
+      "fruit cake"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Hörnchen",
+     "word": "Speicher",
      "forbidden": [
-      "Hörnchen",
-      "croissant",
-      "squirrel"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Raster",
-     "forbidden": [
-      "Raster",
-      "grid"
+      "Speicher",
+      "attic",
+      "memory"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Kohle",
+     "word": "Keks",
      "forbidden": [
-      "Kohle",
-      "coal",
-      "cash"
+      "Keks",
+      "cookie",
+      "biscuit"
      ],
-     "kind": "neutral",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Rasen",
+     "word": "Maschine",
      "forbidden": [
-      "Rasen",
-      "lawn",
-      "speeding"
+      "Maschine",
+      "machine"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kanzel",
+     "forbidden": [
+      "Kanzel",
+      "pulpit",
+      "cockpit"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Stoff",
+     "word": "Kippe",
      "forbidden": [
-      "Stoff",
-      "fabric",
-      "drugs"
+      "Kippe",
+      "cigarette butt",
+      "dump"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Mutter",
+     "word": "Tau",
      "forbidden": [
-      "Mutter",
-      "mother",
-      "nut"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Balken",
-     "forbidden": [
-      "Balken",
-      "beam"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Kanone",
-     "forbidden": [
-      "Kanone",
-      "cannon"
+      "Tau",
+      "dew",
+      "rope"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Band",
+     "word": "Kessel",
      "forbidden": [
-      "Band",
-      "ribbon",
-      "band",
-      "tape"
+      "Kessel",
+      "kettle",
+      "cauldron"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Heide",
+     "word": "Zirkel",
      "forbidden": [
-      "Heide",
-      "heath",
-      "pagan"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schicht",
-     "forbidden": [
-      "Schicht",
-      "layer",
-      "shift"
+      "Zirkel",
+      "compass"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Reifen",
+     "word": "Hamburger",
      "forbidden": [
-      "Reifen",
-      "tyre",
-      "tire",
-      "hoop"
+      "Hamburger",
+      "hamburger",
+      "burger"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schuppen",
+     "forbidden": [
+      "Schuppen",
+      "shed",
+      "scales",
+      "dandruff"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Kanal",
+     "word": "Blitz",
      "forbidden": [
-      "Kanal",
-      "canal",
-      "channel"
+      "Blitz",
+      "lightning",
+      "flash"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Boden",
+     "forbidden": [
+      "Boden",
+      "floor",
+      "ground"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Korb",
+     "forbidden": [
+      "Korb",
+      "basket"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Drachen",
+     "word": "Börse",
      "forbidden": [
-      "Drachen",
-      "kite",
-      "dragon"
+      "Börse",
+      "stock exchange",
+      "purse"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Wurm",
+     "forbidden": [
+      "Wurm",
+      "worm"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Marke",
+     "forbidden": [
+      "Marke",
+      "brand",
+      "stamp"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Besen",
+     "forbidden": [
+      "Besen",
+      "broom"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Zapfen",
+     "word": "Säule",
      "forbidden": [
-      "Zapfen",
-      "cone",
-      "tap"
+      "Säule",
+      "column",
+      "pillar"
      ],
-     "kind": "red",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Tonne",
+     "word": "Stuhl",
      "forbidden": [
-      "Tonne",
-      "barrel",
-      "bin",
-      "ton"
+      "Stuhl",
+      "chair"
      ],
-     "kind": "red",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Scheibe",
+     "word": "Pinsel",
      "forbidden": [
-      "Scheibe",
-      "disc",
-      "pane",
-      "slice"
+      "Pinsel",
+      "brush"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Absatz",
+     "forbidden": [
+      "Absatz",
+      "heel",
+      "paragraph"
      ],
      "kind": "black",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Platz",
+     "word": "Ass",
      "forbidden": [
-      "Platz",
-      "square",
-      "seat"
+      "Ass",
+      "ace"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Steuer",
+     "forbidden": [
+      "Steuer",
+      "tax",
+      "steering wheel"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Becken",
+     "word": "Strudel",
      "forbidden": [
-      "Becken",
-      "basin",
-      "pelvis",
-      "cymbal"
+      "Strudel",
+      "whirlpool",
+      "strudel"
      ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Elf",
-     "forbidden": [
-      "Elf",
-      "elf",
-      "eleven"
-     ],
-     "kind": "blue",
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     }
    ],
    "clue": {
-    "team": "blue",
+    "team": "red",
     "prompt": "snail",
     "number": 2,
     "images": [],
@@ -832,8 +830,8 @@
     "ready": null,
     "wordsLeft": null,
     "job": {
-     "id": "3kIjbIWoAJGDkYpo",
-     "team": "blue",
+     "id": "yptP8BmLFOxDlByZ",
+     "team": "red",
      "prompt": "snail",
      "quality": "bad",
      "count": 4,
@@ -860,43 +858,44 @@
    "quality": "worst",
    "pictures": 2,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "review",
   "results": [],
-  "touched": 1798821403625,
+  "touched": 1798823548824,
   "usedWords": [
-   "Needle",
-   "Club",
-   "Barrel",
+   "Jack",
+   "Drop",
+   "Button",
+   "Torch",
+   "Dish",
+   "Pump",
+   "Cover",
+   "Saddle",
    "Pound",
-   "Ladder",
-   "Spell",
-   "Virus",
-   "Head",
-   "Date",
-   "Mouse",
-   "Cap",
+   "Bear",
+   "Slide",
+   "Fair",
+   "Bill",
+   "Foot",
+   "Box",
+   "Link",
    "Rock",
-   "Train",
-   "Trunk",
-   "Swallow",
-   "Mass",
-   "Lemon",
-   "Mount",
-   "Hook",
-   "Capital",
-   "Mortar",
-   "Cone",
-   "Cabinet",
-   "Tower",
-   "Mug"
+   "Press",
+   "Board",
+   "Deck",
+   "Pool",
+   "Ground",
+   "Glass",
+   "Punch",
+   "String"
   ],
   "players": [
    [
-    "nlBTnlKpYGowfLO6",
+    "SG2kJRL56i2_wMNp",
     {
-     "id": "7g2zFLOgPxKJqhiA",
+     "id": "6UKQ2HVrWR66O9e4",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -906,9 +905,9 @@
     }
    ],
    [
-    "yVWuRzF9gTX7JW-Q",
+    "222IMpR6PZwDE1fz",
     {
-     "id": "CcYZ46Yqltxf0xRe",
+     "id": "j1szWdGfxzeuGejF",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -918,9 +917,9 @@
     }
    ],
    [
-    "99VKh8oHRY9uqxVY",
+    "GDUu6kvFTA1xIw2y",
     {
-     "id": "4-NBEex8WqyKUG37",
+     "id": "dZscibB237XzpvPR",
      "name": "Cem",
      "team": "blue",
      "sawKey": true,
@@ -930,9 +929,9 @@
     }
    ],
    [
-    "hhoJnYUG7qXKDlN-",
+    "16DugZOV113JVSS9",
     {
-     "id": "-P-NFKJn3EJ4juki",
+     "id": "Ry-d9gYSvwCCUUWd",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -946,37 +945,89 @@
    "duo": false,
    "round": 0,
    "critic": null,
-   "turn": "red",
+   "turn": "blue",
    "cards": [
     {
-     "word": "Needle",
+     "word": "Jack",
      "forbidden": [
-      "Needle",
-      "Nadel"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Club",
-     "forbidden": [
-      "Club",
-      "Keule",
-      "Verein"
+      "Jack",
+      "Bube",
+      "Wagenheber"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Barrel",
+     "word": "Drop",
      "forbidden": [
-      "Barrel",
-      "Fass",
-      "Lauf"
+      "Drop",
+      "Tropfen"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Button",
+     "forbidden": [
+      "Button",
+      "Knopf"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Torch",
+     "forbidden": [
+      "Torch",
+      "Fackel",
+      "Taschenlampe"
      ],
      "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Dish",
+     "forbidden": [
+      "Dish",
+      "Gericht",
+      "Schüssel"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Pump",
+     "forbidden": [
+      "Pump",
+      "Pumpe"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Cover",
+     "forbidden": [
+      "Cover",
+      "Decke",
+      "Umschlag"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Saddle",
+     "forbidden": [
+      "Saddle",
+      "Sattel"
+     ],
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
@@ -986,77 +1037,78 @@
       "Pound",
       "Pfund"
      ],
-     "kind": "neutral",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Ladder",
+     "word": "Bear",
      "forbidden": [
-      "Ladder",
-      "Leiter"
+      "Bear",
+      "Bär"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Spell",
+     "word": "Slide",
      "forbidden": [
-      "Spell",
-      "Zauberspruch"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Virus",
-     "forbidden": [
-      "Virus",
-      "Virus"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Head",
-     "forbidden": [
-      "Head",
-      "Kopf"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Date",
-     "forbidden": [
-      "Date",
-      "Dattel",
-      "Verabredung"
+      "Slide",
+      "Rutsche"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Mouse",
+     "word": "Fair",
      "forbidden": [
-      "Mouse",
-      "Maus"
+      "Fair",
+      "Jahrmarkt",
+      "gerecht"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Cap",
+     "word": "Bill",
      "forbidden": [
-      "Cap",
-      "Kappe",
-      "Deckel"
+      "Bill",
+      "Rechnung",
+      "Schnabel"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Foot",
+     "forbidden": [
+      "Foot",
+      "Fuß"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Box",
+     "forbidden": [
+      "Box",
+      "Kiste",
+      "boxen"
+     ],
+     "kind": "black",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Link",
+     "forbidden": [
+      "Link",
+      "Verbindung"
      ],
      "kind": "red",
      "revealed": false,
@@ -1073,148 +1125,94 @@
      "marks": []
     },
     {
-     "word": "Train",
+     "word": "Press",
      "forbidden": [
-      "Train",
-      "Zug",
-      "Schleppe"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Trunk",
-     "forbidden": [
-      "Trunk",
-      "Rüssel",
-      "Kofferraum",
-      "Stamm"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Swallow",
-     "forbidden": [
-      "Swallow",
-      "Schwalbe",
-      "schlucken"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mass",
-     "forbidden": [
-      "Mass",
-      "Messe",
-      "Masse"
+      "Press",
+      "Presse"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Lemon",
+     "word": "Board",
      "forbidden": [
-      "Lemon",
-      "Zitrone"
+      "Board",
+      "Brett",
+      "Tafel"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Mount",
+     "word": "Deck",
      "forbidden": [
-      "Mount",
-      "Berg"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Hook",
-     "forbidden": [
-      "Hook",
-      "Haken"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Capital",
-     "forbidden": [
-      "Capital",
-      "Hauptstadt",
-      "Kapital"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mortar",
-     "forbidden": [
-      "Mortar",
-      "Mörser",
-      "Mörtel"
+      "Deck",
+      "Deck",
+      "Kartenspiel"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Cone",
+     "word": "Pool",
      "forbidden": [
-      "Cone",
-      "Kegel",
-      "Zapfen",
-      "Eiswaffel"
+      "Pool",
+      "Schwimmbecken",
+      "Billard"
      ],
-     "kind": "black",
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Cabinet",
+     "word": "Ground",
      "forbidden": [
-      "Cabinet",
-      "Schrank",
-      "Kabinett"
+      "Ground",
+      "Boden"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Tower",
+     "word": "Glass",
      "forbidden": [
-      "Tower",
-      "Turm"
+      "Glass",
+      "Glas"
      ],
-     "kind": "neutral",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Mug",
+     "word": "Punch",
      "forbidden": [
-      "Mug",
-      "Becher"
+      "Punch",
+      "Schlag",
+      "Locher",
+      "Bowle"
      ],
-     "kind": "neutral",
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "String",
+     "forbidden": [
+      "String",
+      "Schnur",
+      "Saite"
+     ],
+     "kind": "red",
      "revealed": false,
      "marks": []
     }
    ],
    "clue": {
-    "team": "red",
+    "team": "blue",
     "prompt": "snail",
     "number": 2,
     "images": [
@@ -1247,43 +1245,44 @@
    "quality": "bad",
    "pictures": 2,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "guess",
   "results": [],
-  "touched": 1798821403625,
+  "touched": 1798823548824,
   "usedWords": [
-   "Geschoss",
-   "Jungfrau",
-   "Börse",
-   "Kuckuck",
-   "Muschel",
-   "Strahl",
-   "Ordner",
-   "Zwilling",
-   "Schuppen",
-   "Pfanne",
-   "Schiff",
-   "Schirm",
-   "Hut",
-   "Absatz",
-   "Nuss",
-   "Pony",
-   "Kreuzer",
-   "Blume",
-   "Pilz",
+   "Chip",
+   "Wurm",
+   "Schnecke",
+   "Mutter",
+   "Kreuz",
+   "Pension",
+   "Löwe",
+   "Panzer",
+   "Blüte",
+   "Pol",
+   "Tonne",
+   "Mandel",
+   "Schwalbe",
+   "Schimmel",
+   "Satz",
+   "Linse",
+   "Kanzel",
+   "Laster",
+   "Umschlag",
    "Taube",
-   "Strudel",
+   "Netz",
+   "Steinbock",
    "Jaguar",
-   "Blatt",
-   "Marke",
-   "Sirene"
+   "Spiegel",
+   "Kiefer"
   ],
   "players": [
    [
-    "fQCFzm34M4ZZD0za",
+    "3Pjnj4cyQX_493Zt",
     {
-     "id": "_5N4KWeNoVuIEtXJ",
+     "id": "ms_PwMIOSkLBsnB3",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -1293,9 +1292,9 @@
     }
    ],
    [
-    "NtNl7Vz_tUrl9RGg",
+    "Zg1ALUWXKxraoC3A",
     {
-     "id": "c2kMX820SaOHmRe1",
+     "id": "lkPq0yrnUpIy1PrR",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -1305,9 +1304,9 @@
     }
    ],
    [
-    "oONDrCWlcD9eqVI4",
+    "fs6nIkoq7WRFW_d6",
     {
-     "id": "8bOfk1QCKaltPew5",
+     "id": "P4JCr0h4mBGRoVoX",
      "name": "Cem",
      "team": "blue",
      "sawKey": true,
@@ -1317,9 +1316,9 @@
     }
    ],
    [
-    "hYtvBLjgphV3k6Wz",
+    "6pUQhrjoLEGEYnx3",
     {
-     "id": "sW0TZO5NiXDkT3fk",
+     "id": "W4HLFDZVLnX0K5xw",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -1336,209 +1335,211 @@
    "turn": "red",
    "cards": [
     {
-     "word": "Geschoss",
+     "word": "Chip",
      "forbidden": [
-      "Geschoss",
-      "bullet",
-      "storey"
+      "Chip",
+      "chip",
+      "crisp"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Wurm",
+     "forbidden": [
+      "Wurm",
+      "worm"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schnecke",
+     "forbidden": [
+      "Schnecke",
+      "snail"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Mutter",
+     "forbidden": [
+      "Mutter",
+      "mother",
+      "nut"
      ],
      "kind": "red",
      "revealed": true,
      "marks": []
     },
     {
-     "word": "Jungfrau",
+     "word": "Kreuz",
      "forbidden": [
-      "Jungfrau",
-      "virgin",
-      "virgo"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Börse",
-     "forbidden": [
-      "Börse",
-      "stock exchange",
-      "purse"
+      "Kreuz",
+      "cross",
+      "clubs"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": [
-      "c2kMX820SaOHmRe1"
+      "lkPq0yrnUpIy1PrR"
      ]
     },
     {
-     "word": "Kuckuck",
+     "word": "Pension",
      "forbidden": [
-      "Kuckuck",
-      "cuckoo"
+      "Pension",
+      "guesthouse",
+      "pension"
      ],
-     "kind": "blue",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Muschel",
+     "word": "Löwe",
      "forbidden": [
-      "Muschel",
-      "shell",
-      "mussel"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Strahl",
-     "forbidden": [
-      "Strahl",
-      "ray",
-      "beam"
+      "Löwe",
+      "lion",
+      "leo"
      ],
      "kind": "black",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Ordner",
+     "word": "Panzer",
      "forbidden": [
-      "Ordner",
-      "folder",
-      "steward"
+      "Panzer",
+      "tank",
+      "shell"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Zwilling",
+     "word": "Blüte",
      "forbidden": [
-      "Zwilling",
-      "twin",
-      "gemini"
+      "Blüte",
+      "blossom",
+      "counterfeit"
      ],
-     "kind": "neutral",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schuppen",
+     "word": "Pol",
      "forbidden": [
-      "Schuppen",
-      "shed",
-      "scales",
-      "dandruff"
+      "Pol",
+      "pole"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Tonne",
+     "forbidden": [
+      "Tonne",
+      "barrel",
+      "bin",
+      "ton"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Pfanne",
+     "word": "Mandel",
      "forbidden": [
-      "Pfanne",
-      "pan"
+      "Mandel",
+      "almond",
+      "tonsil"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schiff",
+     "word": "Schwalbe",
      "forbidden": [
-      "Schiff",
-      "ship",
-      "nave"
+      "Schwalbe",
+      "swallow"
      ],
-     "kind": "blue",
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schirm",
+     "word": "Schimmel",
      "forbidden": [
-      "Schirm",
-      "umbrella",
-      "screen"
+      "Schimmel",
+      "mould",
+      "mold",
+      "white horse"
      ],
-     "kind": "blue",
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Hut",
+     "word": "Satz",
      "forbidden": [
-      "Hut",
-      "hat"
+      "Satz",
+      "sentence",
+      "jump"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Absatz",
+     "word": "Linse",
      "forbidden": [
-      "Absatz",
-      "heel",
-      "paragraph"
+      "Linse",
+      "lens",
+      "lentil"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kanzel",
+     "forbidden": [
+      "Kanzel",
+      "pulpit",
+      "cockpit"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Nuss",
+     "word": "Laster",
      "forbidden": [
-      "Nuss",
-      "nut"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pony",
-     "forbidden": [
-      "Pony",
-      "pony",
-      "fringe",
-      "bangs"
+      "Laster",
+      "truck",
+      "vice"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Kreuzer",
+     "word": "Umschlag",
      "forbidden": [
-      "Kreuzer",
-      "cruiser"
+      "Umschlag",
+      "envelope",
+      "compress"
      ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Blume",
-     "forbidden": [
-      "Blume",
-      "flower"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pilz",
-     "forbidden": [
-      "Pilz",
-      "mushroom",
-      "fungus"
-     ],
-     "kind": "neutral",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
@@ -1554,13 +1555,24 @@
      "marks": []
     },
     {
-     "word": "Strudel",
+     "word": "Netz",
      "forbidden": [
-      "Strudel",
-      "whirlpool",
-      "strudel"
+      "Netz",
+      "net",
+      "web"
      ],
-     "kind": "blue",
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Steinbock",
+     "forbidden": [
+      "Steinbock",
+      "ibex",
+      "capricorn"
+     ],
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
@@ -1570,38 +1582,26 @@
       "Jaguar",
       "jaguar"
      ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Spiegel",
+     "forbidden": [
+      "Spiegel",
+      "mirror"
+     ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Blatt",
+     "word": "Kiefer",
      "forbidden": [
-      "Blatt",
-      "leaf",
-      "leaves",
-      "sheet"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Marke",
-     "forbidden": [
-      "Marke",
-      "brand",
-      "stamp"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Sirene",
-     "forbidden": [
-      "Sirene",
-      "siren"
+      "Kiefer",
+      "pine",
+      "jaw"
      ],
      "kind": "red",
      "revealed": false,
@@ -1621,7 +1621,7 @@
     "ready": null,
     "wordsLeft": 8,
     "job": {
-     "id": "8ksJ-KUlkhaZ4jwA",
+     "id": "VEvFQqOMpkH6zMex",
      "team": "blue",
      "prompt": "fox",
      "quality": "bad",
@@ -1643,7 +1643,7 @@
      "image": "snail1",
      "guesses": [
       {
-       "word": "Geschoss",
+       "word": "Mutter",
        "kind": "red"
       }
      ],
@@ -1670,43 +1670,44 @@
    "quality": "bad",
    "pictures": 2,
    "rerolls": 1,
-   "openWords": false
+   "openWords": false,
+   "showCode": true
   },
   "phase": "guess",
   "results": [],
-  "touched": 1798821403626,
+  "touched": 1798823548825,
   "usedWords": [
-   "Salat",
-   "Grille",
-   "Glocke",
-   "Stoff",
-   "Himmel",
-   "Nuss",
-   "Teller",
-   "Eis",
-   "Pickel",
-   "Zitrone",
-   "Börse",
-   "Waage",
-   "Horn",
-   "Mantel",
-   "Fessel",
-   "Band",
-   "Spinne",
-   "Schwamm",
-   "Käfer",
-   "Pfeil",
-   "Zwerg",
-   "Kanal",
-   "Mast",
+   "Virus",
+   "Zwiebel",
+   "Star",
+   "Schleife",
+   "Tor",
+   "Zug",
+   "Filter",
    "Watt",
-   "Strom"
+   "Krone",
+   "Stuhl",
+   "Netz",
+   "Kapelle",
+   "Brand",
+   "Klammer",
+   "Schwalbe",
+   "Akt",
+   "Sohle",
+   "Zunge",
+   "Palette",
+   "Waage",
+   "Brause",
+   "Wurm",
+   "Tonne",
+   "Ritter",
+   "Bart"
   ],
   "players": [
    [
-    "EpaMDj133Tk_K6iL",
+    "KTTPtJ21-lrcHQll",
     {
-     "id": "EDwg3AP13pw2sv04",
+     "id": "lucoEftRXmnU5XO4",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -1716,9 +1717,9 @@
     }
    ],
    [
-    "onS9LHVED3EoKycS",
+    "CuMZfM_gu4DKZqRI",
     {
-     "id": "yGoUQ5Br3ZGlrrWI",
+     "id": "aJIsIemwwaAMBm4f",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -1728,9 +1729,9 @@
     }
    ],
    [
-    "c6kIZPm9QsOY4pjM",
+    "NHxWYZKYmpX9J9n5",
     {
-     "id": "bHC5OMOuQidogaGk",
+     "id": "E3Qjo3at7JDISCpY",
      "name": "Cem",
      "team": "blue",
      "sawKey": true,
@@ -1740,9 +1741,9 @@
     }
    ],
    [
-    "SQ7K1pzGmh2ARysQ",
+    "MbOMvy0aGlxb_AXG",
     {
-     "id": "uZiUxquKDimIKZg0",
+     "id": "haCBs9-Kd9xTUxAw",
      "name": "Dana",
      "team": "blue",
      "sawKey": false,
@@ -1756,246 +1757,78 @@
    "duo": false,
    "round": 0,
    "critic": null,
-   "turn": "blue",
+   "turn": "red",
    "cards": [
     {
-     "word": "Salat",
+     "word": "Virus",
      "forbidden": [
-      "Salat",
-      "salad",
-      "lettuce"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Grille",
-     "forbidden": [
-      "Grille",
-      "cricket"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Glocke",
-     "forbidden": [
-      "Glocke",
-      "bell"
+      "Virus",
+      "virus"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Stoff",
+     "word": "Zwiebel",
      "forbidden": [
-      "Stoff",
-      "fabric",
-      "drugs"
+      "Zwiebel",
+      "onion",
+      "bulb"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Himmel",
+     "word": "Star",
      "forbidden": [
-      "Himmel",
-      "sky",
-      "heaven"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Nuss",
-     "forbidden": [
-      "Nuss",
-      "nut"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Teller",
-     "forbidden": [
-      "Teller",
-      "plate"
-     ],
-     "kind": "black",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Eis",
-     "forbidden": [
-      "Eis",
-      "ice"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pickel",
-     "forbidden": [
-      "Pickel",
-      "pimple",
-      "ice axe"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Zitrone",
-     "forbidden": [
-      "Zitrone",
-      "lemon"
+      "Star",
+      "star",
+      "starling"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Börse",
+     "word": "Schleife",
      "forbidden": [
-      "Börse",
-      "stock exchange",
-      "purse"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Waage",
-     "forbidden": [
-      "Waage",
-      "scales",
-      "libra"
+      "Schleife",
+      "bow",
+      "loop"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Horn",
+     "word": "Tor",
      "forbidden": [
-      "Horn",
-      "horn"
+      "Tor",
+      "goal",
+      "gate"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Mantel",
+     "word": "Zug",
      "forbidden": [
-      "Mantel",
-      "coat"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Fessel",
-     "forbidden": [
-      "Fessel",
-      "shackle",
-      "ankle"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Band",
-     "forbidden": [
-      "Band",
-      "ribbon",
-      "band",
-      "tape"
+      "Zug",
+      "train",
+      "draught"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Spinne",
+     "word": "Filter",
      "forbidden": [
-      "Spinne",
-      "spider"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schwamm",
-     "forbidden": [
-      "Schwamm",
-      "sponge"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Käfer",
-     "forbidden": [
-      "Käfer",
-      "beetle"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pfeil",
-     "forbidden": [
-      "Pfeil",
-      "arrow",
-      "dart"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Zwerg",
-     "forbidden": [
-      "Zwerg",
-      "dwarf",
-      "gnome"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Kanal",
-     "forbidden": [
-      "Kanal",
-      "canal",
-      "channel"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mast",
-     "forbidden": [
-      "Mast",
-      "mast",
-      "pylon"
+      "Filter",
+      "filter"
      ],
      "kind": "neutral",
      "revealed": false,
@@ -2013,20 +1846,189 @@
      "marks": []
     },
     {
-     "word": "Strom",
+     "word": "Krone",
      "forbidden": [
-      "Strom",
-      "electricity",
-      "stream"
+      "Krone",
+      "crown"
      ],
      "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Stuhl",
+     "forbidden": [
+      "Stuhl",
+      "chair"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Netz",
+     "forbidden": [
+      "Netz",
+      "net",
+      "web"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kapelle",
+     "forbidden": [
+      "Kapelle",
+      "chapel",
+      "band"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Brand",
+     "forbidden": [
+      "Brand",
+      "fire",
+      "brand"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Klammer",
+     "forbidden": [
+      "Klammer",
+      "clothes peg",
+      "bracket"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schwalbe",
+     "forbidden": [
+      "Schwalbe",
+      "swallow"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Akt",
+     "forbidden": [
+      "Akt",
+      "nude",
+      "act"
+     ],
+     "kind": "black",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Sohle",
+     "forbidden": [
+      "Sohle",
+      "sole"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Zunge",
+     "forbidden": [
+      "Zunge",
+      "tongue"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Palette",
+     "forbidden": [
+      "Palette",
+      "palette",
+      "pallet"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Waage",
+     "forbidden": [
+      "Waage",
+      "scales",
+      "libra"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Brause",
+     "forbidden": [
+      "Brause",
+      "shower",
+      "lemonade"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Wurm",
+     "forbidden": [
+      "Wurm",
+      "worm"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Tonne",
+     "forbidden": [
+      "Tonne",
+      "barrel",
+      "bin",
+      "ton"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Ritter",
+     "forbidden": [
+      "Ritter",
+      "knight"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Bart",
+     "forbidden": [
+      "Bart",
+      "beard"
+     ],
+     "kind": "blue",
      "revealed": false,
      "marks": []
     }
    ],
    "clue": 0,
    "next": {
-    "team": "red",
+    "team": "blue",
     "prompt": "qwertz",
     "number": 1,
     "images": [
@@ -2043,7 +2045,7 @@
    },
    "history": [
     {
-     "team": "blue",
+     "team": "red",
      "prompt": "snail",
      "number": 2,
      "images": [
@@ -2075,43 +2077,44 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "critic",
   "results": [],
-  "touched": 1798821403627,
+  "touched": 1798823548826,
   "usedWords": [
-   "Kerze",
-   "Berliner",
-   "Krone",
-   "Zelle",
-   "Eichel",
-   "Schloss",
-   "Hörnchen",
-   "Note",
-   "Stift",
-   "Patrone",
-   "Angel",
-   "Waage",
-   "Orden",
-   "Maus",
+   "Spinne",
+   "Maschine",
+   "Ton",
+   "Spiegel",
+   "Stock",
+   "Netz",
+   "Kohle",
+   "Rezept",
+   "Rost",
    "Zwilling",
-   "Mutter",
-   "Schuppen",
-   "Futter",
-   "Schicht",
-   "Schwalbe",
-   "Wache",
-   "Figur",
-   "Becken",
-   "Traube",
-   "Stiefel"
+   "Strudel",
+   "Mantel",
+   "Atlas",
+   "Schwarm",
+   "Golf",
+   "Kamm",
+   "Zapfen",
+   "Kuckuck",
+   "Flasche",
+   "Arm",
+   "Harz",
+   "Brause",
+   "Angel",
+   "Raupe",
+   "Fach"
   ],
   "players": [
    [
-    "JgUE75odVKvOqpxM",
+    "LfZWHBiM23us-5B7",
     {
-     "id": "gLYM4OOUEz771kKK",
+     "id": "Jh19Y2NNAxQ5SnF3",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -2121,9 +2124,9 @@
     }
    ],
    [
-    "R2ZB4lxopk7dn29a",
+    "6Lv93MTfdOlaEe5y",
     {
-     "id": "hayYIKpPiLnwhEOE",
+     "id": "iB1fnR6tkhcUHxg3",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -2133,9 +2136,9 @@
     }
    ],
    [
-    "h6ygDzpZH5TkqW--",
+    "_DSNFFocF3BvCqpM",
     {
-     "id": "0-jtVW0fT6hwliY8",
+     "id": "3rESs1nHydhWCwWO",
      "name": "Cem",
      "team": null,
      "sawKey": false,
@@ -2145,9 +2148,9 @@
     }
    ],
    [
-    "Iv75nWbO8cOH8pti",
+    "0_kUAogCg8m3LEmM",
     {
-     "id": "bcx4SYIOuAb4Ie_W",
+     "id": "dKAZOBNG1v0QVQSz",
      "name": "Dana",
      "team": null,
      "sawKey": false,
@@ -2163,157 +2166,103 @@
    "critic": {
     "pending": 1,
     "words": [
-     "Waage"
+     "Golf"
     ],
-    "quip": "Der Rahmen gefällt mir."
+    "quip": "Mein Beileid an die Grafikkarte."
    },
    "turn": "red",
    "cards": [
     {
-     "word": "Kerze",
+     "word": "Spinne",
      "forbidden": [
-      "Kerze",
-      "candle",
-      "spark plug"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Berliner",
-     "forbidden": [
-      "Berliner",
-      "doughnut",
-      "donut"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Krone",
-     "forbidden": [
-      "Krone",
-      "crown"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Zelle",
-     "forbidden": [
-      "Zelle",
-      "cell"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Eichel",
-     "forbidden": [
-      "Eichel",
-      "acorn"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schloss",
-     "forbidden": [
-      "Schloss",
-      "castle",
-      "lock"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Hörnchen",
-     "forbidden": [
-      "Hörnchen",
-      "croissant",
-      "squirrel"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Note",
-     "forbidden": [
-      "Note",
-      "grade",
-      "musical note"
+      "Spinne",
+      "spider"
      ],
      "kind": "neutral",
      "revealed": true,
      "marks": []
     },
     {
-     "word": "Stift",
+     "word": "Maschine",
      "forbidden": [
-      "Stift",
-      "pen",
-      "pencil"
+      "Maschine",
+      "machine"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Ton",
+     "forbidden": [
+      "Ton",
+      "clay",
+      "sound"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Spiegel",
+     "forbidden": [
+      "Spiegel",
+      "mirror"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Stock",
+     "forbidden": [
+      "Stock",
+      "stick",
+      "floor"
+     ],
+     "kind": "black",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Netz",
+     "forbidden": [
+      "Netz",
+      "net",
+      "web"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Patrone",
+     "word": "Kohle",
      "forbidden": [
-      "Patrone",
-      "cartridge"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Angel",
-     "forbidden": [
-      "Angel",
-      "fishing rod",
-      "hinge"
+      "Kohle",
+      "coal",
+      "cash"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Waage",
+     "word": "Rezept",
      "forbidden": [
-      "Waage",
-      "scales",
-      "libra"
-     ],
-     "kind": "blue",
-     "revealed": true,
-     "marks": []
-    },
-    {
-     "word": "Orden",
-     "forbidden": [
-      "Orden",
-      "medal",
-      "monastic order"
+      "Rezept",
+      "recipe",
+      "prescription"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Maus",
+     "word": "Rost",
      "forbidden": [
-      "Maus",
-      "mouse",
-      "mice"
+      "Rost",
+      "rust",
+      "grate"
      ],
      "kind": "blue",
      "revealed": false,
@@ -2326,112 +2275,164 @@
       "twin",
       "gemini"
      ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Mutter",
-     "forbidden": [
-      "Mutter",
-      "mother",
-      "nut"
-     ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schuppen",
+     "word": "Strudel",
      "forbidden": [
-      "Schuppen",
-      "shed",
-      "scales",
-      "dandruff"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Futter",
-     "forbidden": [
-      "Futter",
-      "feed",
-      "lining"
+      "Strudel",
+      "whirlpool",
+      "strudel"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schicht",
+     "word": "Mantel",
      "forbidden": [
-      "Schicht",
-      "layer",
-      "shift"
+      "Mantel",
+      "coat"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schwalbe",
+     "word": "Atlas",
      "forbidden": [
-      "Schwalbe",
-      "swallow"
+      "Atlas",
+      "atlas"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schwarm",
+     "forbidden": [
+      "Schwarm",
+      "swarm",
+      "crush"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Wache",
+     "word": "Golf",
      "forbidden": [
-      "Wache",
-      "guard"
+      "Golf",
+      "golf",
+      "gulf"
+     ],
+     "kind": "blue",
+     "revealed": true,
+     "marks": []
+    },
+    {
+     "word": "Kamm",
+     "forbidden": [
+      "Kamm",
+      "comb",
+      "crest"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Figur",
+     "word": "Zapfen",
      "forbidden": [
-      "Figur",
-      "figure"
+      "Zapfen",
+      "cone",
+      "tap"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Becken",
+     "word": "Kuckuck",
      "forbidden": [
-      "Becken",
-      "basin",
-      "pelvis",
-      "cymbal"
+      "Kuckuck",
+      "cuckoo"
      ],
-     "kind": "black",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Traube",
+     "word": "Flasche",
      "forbidden": [
-      "Traube",
-      "grape"
+      "Flasche",
+      "bottle"
      ],
-     "kind": "neutral",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Stiefel",
+     "word": "Arm",
      "forbidden": [
-      "Stiefel",
-      "boot"
+      "Arm",
+      "arm",
+      "poor"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Harz",
+     "forbidden": [
+      "Harz",
+      "resin"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Brause",
+     "forbidden": [
+      "Brause",
+      "shower",
+      "lemonade"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Angel",
+     "forbidden": [
+      "Angel",
+      "fishing rod",
+      "hinge"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Raupe",
+     "forbidden": [
+      "Raupe",
+      "caterpillar"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Fach",
+     "forbidden": [
+      "Fach",
+      "compartment",
+      "subject"
      ],
      "kind": "red",
      "revealed": false,
@@ -2452,7 +2453,7 @@
      "image": "snail1",
      "guesses": [
       {
-       "word": "Note",
+       "word": "Spinne",
        "kind": "neutral"
       }
      ],
@@ -2479,7 +2480,8 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "over",
   "results": [
@@ -2489,39 +2491,39 @@
     "critic": "strict"
    }
   ],
-  "touched": 1798821403627,
+  "touched": 1798823548826,
   "usedWords": [
-   "Ball",
-   "Sirene",
-   "Angel",
-   "Schleuder",
-   "Korn",
-   "Pass",
-   "Spinne",
-   "Melone",
-   "Kuckuck",
-   "Becken",
-   "Platte",
-   "Schraube",
-   "Palette",
-   "Krebs",
-   "Futter",
-   "Glocke",
+   "Star",
+   "Ordner",
+   "Taube",
    "Skorpion",
-   "Pumpe",
-   "Abzug",
-   "Blase",
-   "Ritter",
-   "Berliner",
-   "Bogen",
-   "Flöte",
-   "Kapelle"
+   "Becken",
+   "Ausguss",
+   "Eichel",
+   "Stern",
+   "Quelle",
+   "Nagel",
+   "Pol",
+   "Maus",
+   "Riemen",
+   "Schein",
+   "Krebs",
+   "Arm",
+   "Brause",
+   "Kreuz",
+   "Weide",
+   "Klammer",
+   "Nadel",
+   "Schwamm",
+   "Kiefer",
+   "Virus",
+   "Trommel"
   ],
   "players": [
    [
-    "fznF02pgnbyyfemN",
+    "bT9aakD_OxIBJriT",
     {
-     "id": "hIeO5yvxu3gD16ii",
+     "id": "mmF9zHJ5K5oM_bl_",
      "name": "Anna",
      "team": "red",
      "sawKey": true,
@@ -2531,9 +2533,9 @@
     }
    ],
    [
-    "QKa4pdaQAFZ0hDVR",
+    "ZN-2FC6tS6zAch9q",
     {
-     "id": "8W8cPucT-b5Wqyf6",
+     "id": "9puppwN67L6F7vsf",
      "name": "Ben",
      "team": "red",
      "sawKey": false,
@@ -2543,9 +2545,9 @@
     }
    ],
    [
-    "8_S8k-Qb36AYguYI",
+    "sXpZr4_B6lRpHbFW",
     {
-     "id": "VyTT8xa6kwxLhv9Z",
+     "id": "Az1o3l3_HIqbp0Gg",
      "name": "Cem",
      "team": null,
      "sawKey": false,
@@ -2555,9 +2557,9 @@
     }
    ],
    [
-    "QR7Vo1dpN1Kc7UBp",
+    "Gvi0ESlWCaIVXACa",
     {
-     "id": "_yQeIeWIn-MzIYn2",
+     "id": "tVPboz2GqSOt2W4U",
      "name": "Dana",
      "team": null,
      "sawKey": false,
@@ -2574,171 +2576,33 @@
    "turn": "red",
    "cards": [
     {
-     "word": "Ball",
+     "word": "Star",
      "forbidden": [
-      "Ball",
-      "ball"
+      "Star",
+      "star",
+      "starling"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Sirene",
+     "word": "Ordner",
      "forbidden": [
-      "Sirene",
-      "siren"
+      "Ordner",
+      "folder",
+      "steward"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Angel",
+     "word": "Taube",
      "forbidden": [
-      "Angel",
-      "fishing rod",
-      "hinge"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Schleuder",
-     "forbidden": [
-      "Schleuder",
-      "slingshot",
-      "spin dryer"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Korn",
-     "forbidden": [
-      "Korn",
-      "grain",
-      "schnapps"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pass",
-     "forbidden": [
-      "Pass",
-      "passport",
-      "mountain pass"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Spinne",
-     "forbidden": [
-      "Spinne",
-      "spider"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Melone",
-     "forbidden": [
-      "Melone",
-      "melon",
-      "bowler hat"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Kuckuck",
-     "forbidden": [
-      "Kuckuck",
-      "cuckoo"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Becken",
-     "forbidden": [
-      "Becken",
-      "basin",
-      "pelvis",
-      "cymbal"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Platte",
-     "forbidden": [
-      "Platte",
-      "record",
-      "plate"
-     ],
-     "kind": "black",
-     "revealed": true,
-     "marks": []
-    },
-    {
-     "word": "Schraube",
-     "forbidden": [
-      "Schraube",
-      "screw"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Palette",
-     "forbidden": [
-      "Palette",
-      "palette",
-      "pallet"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Krebs",
-     "forbidden": [
-      "Krebs",
-      "crab",
-      "cancer"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Futter",
-     "forbidden": [
-      "Futter",
-      "feed",
-      "lining"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Glocke",
-     "forbidden": [
-      "Glocke",
-      "bell"
+      "Taube",
+      "dove",
+      "pigeon"
      ],
      "kind": "neutral",
      "revealed": false,
@@ -2755,86 +2619,224 @@
      "marks": []
     },
     {
-     "word": "Pumpe",
+     "word": "Becken",
      "forbidden": [
-      "Pumpe",
-      "pump"
+      "Becken",
+      "basin",
+      "pelvis",
+      "cymbal"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Abzug",
+     "word": "Ausguss",
      "forbidden": [
-      "Abzug",
-      "trigger",
-      "extractor hood"
+      "Ausguss",
+      "sink",
+      "spout"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Blase",
+     "word": "Eichel",
      "forbidden": [
-      "Blase",
-      "bubble",
-      "blister",
-      "bladder"
+      "Eichel",
+      "acorn"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Ritter",
+     "word": "Stern",
      "forbidden": [
-      "Ritter",
-      "knight"
+      "Stern",
+      "star"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Berliner",
+     "word": "Quelle",
      "forbidden": [
-      "Berliner",
-      "doughnut",
-      "donut"
+      "Quelle",
+      "spring",
+      "source"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Bogen",
+     "word": "Nagel",
      "forbidden": [
-      "Bogen",
-      "bow",
-      "arch"
+      "Nagel",
+      "nail"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Pol",
+     "forbidden": [
+      "Pol",
+      "pole"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Maus",
+     "forbidden": [
+      "Maus",
+      "mouse",
+      "mice"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Flöte",
+     "word": "Riemen",
      "forbidden": [
-      "Flöte",
-      "flute"
+      "Riemen",
+      "strap",
+      "oar"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Kapelle",
+     "word": "Schein",
      "forbidden": [
-      "Kapelle",
-      "chapel",
-      "band"
+      "Schein",
+      "banknote",
+      "shine"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Krebs",
+     "forbidden": [
+      "Krebs",
+      "crab",
+      "cancer"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Arm",
+     "forbidden": [
+      "Arm",
+      "arm",
+      "poor"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Brause",
+     "forbidden": [
+      "Brause",
+      "shower",
+      "lemonade"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kreuz",
+     "forbidden": [
+      "Kreuz",
+      "cross",
+      "clubs"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Weide",
+     "forbidden": [
+      "Weide",
+      "willow",
+      "pasture"
+     ],
+     "kind": "black",
+     "revealed": true,
+     "marks": []
+    },
+    {
+     "word": "Klammer",
+     "forbidden": [
+      "Klammer",
+      "clothes peg",
+      "bracket"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Nadel",
+     "forbidden": [
+      "Nadel",
+      "needle"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schwamm",
+     "forbidden": [
+      "Schwamm",
+      "sponge"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kiefer",
+     "forbidden": [
+      "Kiefer",
+      "pine",
+      "jaw"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Virus",
+     "forbidden": [
+      "Virus",
+      "virus"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Trommel",
+     "forbidden": [
+      "Trommel",
+      "drum"
      ],
      "kind": "neutral",
      "revealed": false,
@@ -2855,7 +2857,7 @@
      "image": "snail1",
      "guesses": [
       {
-       "word": "Platte",
+       "word": "Weide",
        "kind": "black"
       }
      ],
@@ -2873,7 +2875,7 @@
       "team": "red",
       "prompt": "snail",
       "by": [
-       "hIeO5yvxu3gD16ii"
+       "mmF9zHJ5K5oM_bl_"
       ]
      }
     ],
@@ -2883,7 +2885,7 @@
       "team": "red",
       "prompt": "snail",
       "by": [
-       "8W8cPucT-b5Wqyf6"
+       "9puppwN67L6F7vsf"
       ]
      }
     ]
@@ -2903,43 +2905,44 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "guess",
   "results": [],
-  "touched": 1798821403628,
+  "touched": 1798823548827,
   "usedWords": [
+   "Becken",
+   "Korb",
+   "Schotter",
+   "Fessel",
+   "Schirm",
+   "Akt",
    "Traube",
-   "Marke",
-   "Welle",
-   "Kapelle",
-   "Feld",
-   "Chip",
-   "Löwe",
-   "Stempel",
+   "Laden",
+   "Sack",
+   "Patrone",
+   "Löffel",
    "Maus",
-   "Veilchen",
-   "Krebs",
-   "Hof",
-   "Steinbock",
-   "Stoff",
-   "Himmel",
-   "Rezept",
-   "Dame",
-   "Rasen",
-   "Stuhl",
-   "Wolf",
-   "Nadel",
-   "Heft",
-   "Spitze",
-   "Geschoss",
-   "Falle"
+   "Jaguar",
+   "Brand",
+   "Klammer",
+   "Sohle",
+   "Schleuder",
+   "Seite",
+   "Schalter",
+   "See",
+   "Melone",
+   "Sprung",
+   "Stempel",
+   "Schwarm",
+   "Kapelle"
   ],
   "players": [
    [
-    "3uaJpRMEzq61xe5Q",
+    "XETTj1lDKx_PbMzi",
     {
-     "id": "jWoWYOdPBG2K9TT1",
+     "id": "T3bTiqpFeiIT1Flq",
      "name": "",
      "team": null,
      "sawKey": true,
@@ -2951,13 +2954,13 @@
       "red",
       "blue"
      ],
-     "screen": "EPHmI-EbgDj46i-X"
+     "screen": "gwh53-_LKB6iIC6N"
     }
    ],
    [
-    "EnbdDnazW11vSlfG",
+    "J0jou3J-YzJoO2_Q",
     {
-     "id": "EPHmI-EbgDj46i-X",
+     "id": "gwh53-_LKB6iIC6N",
      "name": "",
      "team": null,
      "sawKey": false,
@@ -2972,8 +2975,73 @@
    "duo": false,
    "round": 0,
    "critic": null,
-   "turn": "blue",
+   "turn": "red",
    "cards": [
+    {
+     "word": "Becken",
+     "forbidden": [
+      "Becken",
+      "basin",
+      "pelvis",
+      "cymbal"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Korb",
+     "forbidden": [
+      "Korb",
+      "basket"
+     ],
+     "kind": "black",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schotter",
+     "forbidden": [
+      "Schotter",
+      "gravel"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Fessel",
+     "forbidden": [
+      "Fessel",
+      "shackle",
+      "ankle"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schirm",
+     "forbidden": [
+      "Schirm",
+      "umbrella",
+      "screen"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Akt",
+     "forbidden": [
+      "Akt",
+      "nude",
+      "act"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
     {
      "word": "Traube",
      "forbidden": [
@@ -2985,77 +3053,43 @@
      "marks": []
     },
     {
-     "word": "Marke",
+     "word": "Laden",
      "forbidden": [
-      "Marke",
-      "brand",
-      "stamp"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Welle",
-     "forbidden": [
-      "Welle",
-      "wave"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Kapelle",
-     "forbidden": [
-      "Kapelle",
-      "chapel",
-      "band"
+      "Laden",
+      "shop",
+      "shutter"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Feld",
+     "word": "Sack",
      "forbidden": [
-      "Feld",
-      "field",
-      "square"
+      "Sack",
+      "sack"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Chip",
+     "word": "Patrone",
      "forbidden": [
-      "Chip",
-      "chip",
-      "crisp"
+      "Patrone",
+      "cartridge"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Löwe",
+     "word": "Löffel",
      "forbidden": [
-      "Löwe",
-      "lion",
-      "leo"
+      "Löffel",
+      "spoon"
      ],
      "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Stempel",
-     "forbidden": [
-      "Stempel",
-      "stamp"
-     ],
-     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
@@ -3071,184 +3105,149 @@
      "marks": []
     },
     {
-     "word": "Veilchen",
+     "word": "Jaguar",
      "forbidden": [
-      "Veilchen",
-      "violet",
-      "black eye"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Krebs",
-     "forbidden": [
-      "Krebs",
-      "crab",
-      "cancer"
+      "Jaguar",
+      "jaguar"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Hof",
+     "word": "Brand",
      "forbidden": [
-      "Hof",
-      "yard",
-      "court"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Steinbock",
-     "forbidden": [
-      "Steinbock",
-      "ibex",
-      "capricorn"
-     ],
-     "kind": "black",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Stoff",
-     "forbidden": [
-      "Stoff",
-      "fabric",
-      "drugs"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Himmel",
-     "forbidden": [
-      "Himmel",
-      "sky",
-      "heaven"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Rezept",
-     "forbidden": [
-      "Rezept",
-      "recipe",
-      "prescription"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Dame",
-     "forbidden": [
-      "Dame",
-      "lady",
-      "queen",
-      "checkers"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Rasen",
-     "forbidden": [
-      "Rasen",
-      "lawn",
-      "speeding"
+      "Brand",
+      "fire",
+      "brand"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Stuhl",
+     "word": "Klammer",
      "forbidden": [
-      "Stuhl",
-      "chair"
+      "Klammer",
+      "clothes peg",
+      "bracket"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Wolf",
+     "word": "Sohle",
      "forbidden": [
-      "Wolf",
-      "wolf",
-      "wolves",
-      "mincer"
+      "Sohle",
+      "sole"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Nadel",
+     "word": "Schleuder",
      "forbidden": [
-      "Nadel",
-      "needle"
+      "Schleuder",
+      "slingshot",
+      "spin dryer"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Heft",
+     "word": "Seite",
      "forbidden": [
-      "Heft",
-      "notebook",
-      "handle"
+      "Seite",
+      "page",
+      "side"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schalter",
+     "forbidden": [
+      "Schalter",
+      "switch",
+      "counter"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Spitze",
+     "word": "See",
      "forbidden": [
-      "Spitze",
-      "tip",
-      "lace"
+      "See",
+      "lake",
+      "sea"
      ],
-     "kind": "red",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Geschoss",
+     "word": "Melone",
      "forbidden": [
-      "Geschoss",
-      "bullet",
-      "storey"
+      "Melone",
+      "melon",
+      "bowler hat"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Falle",
+     "word": "Sprung",
      "forbidden": [
-      "Falle",
-      "trap"
+      "Sprung",
+      "jump",
+      "crack"
      ],
-     "kind": "blue",
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Stempel",
+     "forbidden": [
+      "Stempel",
+      "stamp"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schwarm",
+     "forbidden": [
+      "Schwarm",
+      "swarm",
+      "crush"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kapelle",
+     "forbidden": [
+      "Kapelle",
+      "chapel",
+      "band"
+     ],
+     "kind": "red",
      "revealed": false,
      "marks": []
     }
    ],
    "clue": 0,
    "next": {
-    "team": "red",
+    "team": "blue",
     "prompt": "fox",
     "number": 1,
     "images": [],
@@ -3259,8 +3258,8 @@
     "ready": null,
     "wordsLeft": 8,
     "job": {
-     "id": "iaWiG87Nlb6SA5HC",
-     "team": "red",
+     "id": "T8jGVdXGHItxMAVT",
+     "team": "blue",
      "prompt": "fox",
      "quality": "bad",
      "count": 1,
@@ -3269,7 +3268,7 @@
    },
    "history": [
     {
-     "team": "blue",
+     "team": "red",
      "prompt": "snail",
      "number": 2,
      "images": [
@@ -3301,68 +3300,44 @@
    "quality": "bad",
    "pictures": 1,
    "rerolls": 1,
-   "openWords": true
+   "openWords": true,
+   "showCode": true
   },
   "phase": "guess",
   "results": [],
-  "touched": 1798821403628,
+  "touched": 1798823548827,
   "usedWords": [
-   "Anhänger",
-   "Zunge",
-   "Schotter",
-   "Messe",
-   "Futter",
-   "Balken",
-   "Kanal",
-   "Kiefer",
-   "Heide",
-   "Jäger",
-   "Blatt",
-   "Stier",
-   "Kette",
-   "Schleuder",
-   "Gericht",
-   "Null",
-   "Schleife",
-   "Strudel",
-   "Flügel",
-   "Puppe",
-   "Stamm",
-   "Pickel",
-   "Keks",
-   "Dietrich",
-   "Mars",
-   "Salat",
-   "Geist",
-   "Brause",
-   "Loch",
-   "Schloss",
-   "Stollen",
-   "Riemen",
-   "Ordner",
-   "Spion",
-   "Wiener",
+   "Eis",
+   "Kessel",
+   "Bienenstich",
+   "Löwenzahn",
+   "Gitter",
+   "Wurm",
+   "Raster",
+   "Kreuzer",
+   "Schein",
+   "Krebs",
+   "Zug",
+   "Tafel",
    "Grille",
-   "Kiwi",
-   "Blüte",
-   "Kippe",
-   "Magazin",
-   "Ausguss",
+   "Zwerg",
+   "Löwe",
+   "Mantel",
+   "Schwamm",
+   "Waage",
    "Auflauf",
-   "Gabel",
-   "Bock",
-   "König",
-   "Löffel",
-   "Rahmen",
-   "Pumpe",
-   "Anker",
-   "Flasche"
+   "Mandel",
+   "Kolben",
+   "Kreis",
+   "Ausguss",
+   "Zelle",
+   "Löffel"
   ],
   "players": [
    [
-    "cbKMb4_jHGGjn597",
+    "xNZuKJtX-WZIkGMS",
     {
-     "id": "lJdy7dhBrxh13kjg",
+     "id": "UmeNzQLSkFi0i3JM",
      "name": "",
      "team": null,
      "sawKey": true,
@@ -3373,13 +3348,13 @@
      "seats": [
       "red"
      ],
-     "screen": "jtY5qhaKhyE541SH"
+     "screen": "u2Wl3cuN--y2_Okk"
     }
    ],
    [
-    "utEErlH3KmNI6qQf",
+    "fCCVkLnCfJGxinYm",
     {
-     "id": "jtY5qhaKhyE541SH",
+     "id": "u2Wl3cuN--y2_Okk",
      "name": "",
      "team": null,
      "sawKey": false,
@@ -3390,9 +3365,9 @@
     }
    ],
    [
-    "ne2jKvH11oHeIZhh",
+    "1q09B4V8oXuaaeK3",
     {
-     "id": "6yO1fKPeWWuxf8Wl",
+     "id": "UhkS0T1IUdAQBbkK",
      "name": "Anna",
      "team": "blue",
      "sawKey": true,
@@ -3402,9 +3377,9 @@
     }
    ],
    [
-    "W_2UfH_Ox3r_yc3K",
+    "IFQcGIKCKzHVvXUj",
     {
-     "id": "mQn6lfZzOQbTj60I",
+     "id": "Y5rgLLb14ZGhYi-p",
      "name": "",
      "team": null,
      "sawKey": false,
@@ -3416,9 +3391,9 @@
     }
    ],
    [
-    "Xo6QMD-t3-7MGhyP",
+    "FxvC5DWS69L09-i_",
     {
-     "id": "-FrpFOzYP-vkLi1-",
+     "id": "3iKcBCkSOqqczFkb",
      "name": "",
      "team": null,
      "sawKey": false,
@@ -3435,113 +3410,130 @@
    "turn": "red",
    "cards": [
     {
-     "word": "Salat",
+     "word": "Eis",
      "forbidden": [
-      "Salat",
-      "salad",
-      "lettuce"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": [
-      "-FrpFOzYP-vkLi1-"
-     ]
-    },
-    {
-     "word": "Geist",
-     "forbidden": [
-      "Geist",
-      "ghost",
-      "mind"
+      "Eis",
+      "ice"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": [
-      "mQn6lfZzOQbTj60I"
+      "Y5rgLLb14ZGhYi-p"
      ]
     },
     {
-     "word": "Brause",
+     "word": "Kessel",
      "forbidden": [
-      "Brause",
-      "shower",
-      "lemonade"
+      "Kessel",
+      "kettle",
+      "cauldron"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": [
+      "3iKcBCkSOqqczFkb"
+     ]
+    },
+    {
+     "word": "Bienenstich",
+     "forbidden": [
+      "Bienenstich",
+      "bee sting"
+     ],
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Löwenzahn",
+     "forbidden": [
+      "Löwenzahn",
+      "dandelion"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Gitter",
+     "forbidden": [
+      "Gitter",
+      "grid",
+      "bars"
      ],
      "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Loch",
+     "word": "Wurm",
      "forbidden": [
-      "Loch",
-      "hole"
+      "Wurm",
+      "worm"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Raster",
+     "forbidden": [
+      "Raster",
+      "grid"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Kreuzer",
+     "forbidden": [
+      "Kreuzer",
+      "cruiser"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Schein",
+     "forbidden": [
+      "Schein",
+      "banknote",
+      "shine"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Krebs",
+     "forbidden": [
+      "Krebs",
+      "crab",
+      "cancer"
+     ],
+     "kind": "blue",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Zug",
+     "forbidden": [
+      "Zug",
+      "train",
+      "draught"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Schloss",
+     "word": "Tafel",
      "forbidden": [
-      "Schloss",
-      "castle",
-      "lock"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Stollen",
-     "forbidden": [
-      "Stollen",
-      "tunnel",
-      "fruit cake"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Riemen",
-     "forbidden": [
-      "Riemen",
-      "strap",
-      "oar"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Ordner",
-     "forbidden": [
-      "Ordner",
-      "folder",
-      "steward"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Spion",
-     "forbidden": [
-      "Spion",
-      "spy",
-      "peephole"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Wiener",
-     "forbidden": [
-      "Wiener",
-      "sausage",
-      "viennese"
+      "Tafel",
+      "blackboard",
+      "chocolate bar"
      ],
      "kind": "red",
      "revealed": false,
@@ -3558,55 +3550,55 @@
      "marks": []
     },
     {
-     "word": "Kiwi",
+     "word": "Zwerg",
      "forbidden": [
-      "Kiwi",
-      "kiwi"
+      "Zwerg",
+      "dwarf",
+      "gnome"
      ],
-     "kind": "neutral",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Blüte",
+     "word": "Löwe",
      "forbidden": [
-      "Blüte",
-      "blossom",
-      "counterfeit"
+      "Löwe",
+      "lion",
+      "leo"
      ],
-     "kind": "blue",
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Kippe",
+     "word": "Mantel",
      "forbidden": [
-      "Kippe",
-      "cigarette butt",
-      "dump"
-     ],
-     "kind": "neutral",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Magazin",
-     "forbidden": [
-      "Magazin",
-      "magazine"
+      "Mantel",
+      "coat"
      ],
      "kind": "black",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Ausguss",
+     "word": "Schwamm",
      "forbidden": [
-      "Ausguss",
-      "sink",
-      "spout"
+      "Schwamm",
+      "sponge"
      ],
-     "kind": "blue",
+     "kind": "neutral",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Waage",
+     "forbidden": [
+      "Waage",
+      "scales",
+      "libra"
+     ],
+     "kind": "red",
      "revealed": false,
      "marks": []
     },
@@ -3617,38 +3609,61 @@
       "casserole",
       "crowd"
      ],
-     "kind": "red",
+     "kind": "blue",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Gabel",
+     "word": "Mandel",
      "forbidden": [
-      "Gabel",
-      "fork"
+      "Mandel",
+      "almond",
+      "tonsil"
      ],
      "kind": "neutral",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "Bock",
+     "word": "Kolben",
      "forbidden": [
-      "Bock",
-      "billy goat",
-      "buck"
+      "Kolben",
+      "piston",
+      "flask"
      ],
      "kind": "red",
      "revealed": false,
      "marks": []
     },
     {
-     "word": "König",
+     "word": "Kreis",
      "forbidden": [
-      "König",
-      "king"
+      "Kreis",
+      "circle",
+      "district"
      ],
-     "kind": "blue",
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Ausguss",
+     "forbidden": [
+      "Ausguss",
+      "sink",
+      "spout"
+     ],
+     "kind": "red",
+     "revealed": false,
+     "marks": []
+    },
+    {
+     "word": "Zelle",
+     "forbidden": [
+      "Zelle",
+      "cell"
+     ],
+     "kind": "neutral",
      "revealed": false,
      "marks": []
     },
@@ -3657,46 +3672,6 @@
      "forbidden": [
       "Löffel",
       "spoon"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Rahmen",
-     "forbidden": [
-      "Rahmen",
-      "frame"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Pumpe",
-     "forbidden": [
-      "Pumpe",
-      "pump"
-     ],
-     "kind": "red",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Anker",
-     "forbidden": [
-      "Anker",
-      "anchor"
-     ],
-     "kind": "blue",
-     "revealed": false,
-     "marks": []
-    },
-    {
-     "word": "Flasche",
-     "forbidden": [
-      "Flasche",
-      "bottle"
      ],
      "kind": "neutral",
      "revealed": false,
@@ -3716,7 +3691,7 @@
     "ready": null,
     "wordsLeft": 8,
     "job": {
-     "id": "_KBuzq7dPt6CzeAv",
+     "id": "Z32R6VbUJE8Wri2R",
      "team": "blue",
      "prompt": "fox",
      "quality": "bad",
