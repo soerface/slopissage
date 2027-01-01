@@ -96,6 +96,7 @@ Mehrere Tabs mit `?p=2`, `?p=3`, … sind jeweils eine eigene Person.
 | `limits.js`, `metrics.js`, `token.js`, `png.js` | Limits, Statistik, Schlüssel der Painter, Metadaten entfernen |
 | `words.js` | Wortlisten deutsch und englisch, fast nur Wörter mit mehreren Bedeutungen |
 | `public/i18n.js` | Englische Übersetzung. Schlüssel sind die deutschen Texte im Code, ein Test findet vergessene |
+| `public/gallery.js`, `public/zip.js` | Galerie der eigenen Favoriten, nur im Browser gespeichert |
 | `public/` | Oberfläche, ohne Build-Schritt |
 | `painter/` | Worker, Bild-KI und Qualitätsstufen |
 

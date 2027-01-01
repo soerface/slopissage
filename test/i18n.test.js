@@ -7,7 +7,7 @@ import { GameError, QUIPS } from '../game.js';
 const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 const STRING = String.raw`'((?:[^'\\]|\\.)*)'`;
 const all = (text, pattern) => [...text.matchAll(new RegExp(pattern, 'g'))].map((m) => m[1].replaceAll("\\'", "'"));
-const app = read('public/app.js');
+const app = read('public/app.js') + read('public/gallery.js');
 const settings = app.slice(app.indexOf('const SETTINGS'), app.indexOf('};', app.indexOf('const SETTINGS')));
 
 const used = new Set([
@@ -52,4 +52,12 @@ test('no text is shown without being translated', () => {
     .replace(new RegExp(String.raw`\bt\([^'()]*(?:\?\s*)?${STRING}(?:\s*:\s*${STRING})?`, 'g'), '');
   const texts = Object.keys(EN).filter((text) => EN[text] !== text);
   assert.deepEqual(texts.filter((text) => rest.includes(`'${text.replaceAll("'", "\\'")}'`) || rest.includes(`>${text}<`)), []);
+});
+
+test('every button has exactly one action', () => {
+  const start = app.indexOf('const DO = {');
+  const actions = [...app.slice(start, app.indexOf('\n};', start)).matchAll(/^ {2}(\w+):/gm)].map((m) => m[1]);
+  assert.equal(new Set(actions).size, actions.length);
+  const buttons = [...(app + read('public/index.html')).matchAll(/data-do="(\w+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(buttons)].filter((name) => !actions.includes(name)), []);
 });

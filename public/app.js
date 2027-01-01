@@ -1,3 +1,4 @@
+import { DOWNLOAD_ICON, discard, downloadGallery, fileName, forget, galleryCount, keepFavorites, openGallery, watchGallery } from './gallery.js';
 import { LANGUAGES, chooseLanguage, currentLanguage, loadLanguage, t } from './i18n.js';
 import { muted, play, soundsFor, toggleSound, unlock } from './sounds.js';
 import qrcode from './vendor/qrcode.mjs';
@@ -118,6 +119,7 @@ function connect(code, token) {
     render(before);
     // On one computer both windows share the speakers, so only the Slopkünstler's plays.
     if (side !== 'raten') play(soundsFor(before, state));
+    keepFavorites(state);
   });
   stream.addEventListener('quit', () => {
     localStorage.removeItem(`local-${code}`);
@@ -488,6 +490,8 @@ const MODE_ART = {
     <path d="M83 33c6-18 11 8 17-5s10 7 17-7" class="squiggle"/><rect x="26" y="38" width="28" height="48" rx="4" class="red"/><rect x="30" y="44" width="20" height="34" class="paper"/><rect x="146" y="38" width="28" height="48" rx="4" class="blue"/><rect x="150" y="44" width="20" height="34" class="paper"/></svg>`,
 };
 
+const galleryButton = () => `<button class="to-gallery" data-do="gallery">${t('Deine Galerie')}${galleryCount() ? ` · ${galleryCount()}` : ''}</button>`;
+
 /** Shown on the home page, which everybody passes. */
 const languageSwitch = () => `<div class="languages" role="group" aria-label="${t('Sprache')}">${Object.entries(LANGUAGES)
   .map(([code, name]) => `<button lang="${code}" data-do="language" data-code="${code}" aria-pressed="${code === currentLanguage()}">${name}</button>`)
@@ -507,7 +511,7 @@ function home() {
   const nameField = `<label>${t('Dein Name')} <input id="name" maxlength="20" autocomplete="nickname" value="${name}" required></label>`;
   return `
     <div class="home ${invited ? '' : 'wide'}">
-      ${languageSwitch()}
+      <div class="tools">${galleryButton()}${languageSwitch()}</div>
       ${studioOpen ? '' : closed()}
       <div class="frame"><div class="title"><h1>Slopissage</h1><p>${t('KI-Kunst zum Fremdschämen')}</p></div></div>
       ${last && !invited ? `<button class="main" data-do="back" data-code="${last}">${last.startsWith('local') ? t('Zurück zum Spiel an diesem Rechner') : t('Zurück in Raum {code}', { code: last })}</button>` : ''}
@@ -835,12 +839,8 @@ function board(before) {
   return `<div class="cards ${own} ${guessing ? 'guessing' : ''} ${you.master || phase === 'over' ? 'keyed' : ''}">${cards.join('')}</div>`;
 }
 
-/** To keep a picture beyond the game. The file is named after the prompt. */
-function downloadLink({ image, prompt }) {
-  const name = prompt.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 60).replace(/^-|-$/g, '');
-  return `<a class="download" href="/img/${image}" download="slopissage-${name || 'bild'}.png" aria-label="${t('Bild herunterladen')}" title="${t('Bild herunterladen')}">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20.5h15"/></svg></a>`;
-}
+/** To keep a picture beyond the game. */
+const downloadLink = ({ image, prompt }) => `<a class="download" href="/img/${image}" download="${fileName(prompt)}" aria-label="${t('Bild herunterladen')}" title="${t('Bild herunterladen')}">${DOWNLOAD_ICON}</a>`;
 
 function below() {
   const { game, phase, players, you } = state;
@@ -864,7 +864,7 @@ function below() {
     const shown = game.history.find((h) => h.image === c.image);
     return figure({ ...c, guesses: shown?.guesses }, shown ? clueTitle(shown) : phase === 'over' ? t('Nie gezeigt') : t('Noch nicht gezeigt'), phase === 'over' ? downloadLink(c) : '');
   }).join('');
-  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2><div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
+  return `${saved ? `<h2>${phase === 'over' ? t('Eure Lieblingswerke') : t('Fürs Ende gemerkt')}</h2>${phase === 'over' ? `<p class="kept">${t('Bilder mit deinem Herz bleiben in deiner Galerie.')} ${galleryButton()}</p>` : ''}<div class="gallery">${saved}</div>` : ''}${gallery ? `<h2>${t('Bisherige Werke')}</h2><div class="gallery">${gallery}</div>` : ''}${people && `<div class="people">${people}</div>`}${side === 'kunst' && !otherWindow().online
     ? `<div class="plaque"><p>${t('Das Ratefenster ist zu.')}</p><button class="main" data-do="guessers">${t('Ratefenster öffnen')}</button></div>` : ''}`;
 }
 
@@ -934,7 +934,14 @@ const DO = {
     if (work.clue.ready !== null && !work.active) DO.show(); // already decided, so change that
   },
   reroll: () => act('reroll', { team: work.team }),
-  save: ({ image }) => act('save', { image }),
+  save: async ({ image }) => {
+    const mine = state.game.saved.find((s) => s.image === image)?.mine;
+    await act('save', { image });
+    if (mine) forget(image); // not before, or the next update would bring it back
+  },
+  gallery: openGallery,
+  discard: ({ id }, button) => discard(id, button),
+  zip: downloadGallery,
   number: ({ n }) => {
     number = Number(n);
     showNumbers();
@@ -1041,4 +1048,5 @@ addEventListener('hashchange', () => {
 });
 loadLanguage();
 applyLanguage();
+watchGallery(() => render(state));
 open();
