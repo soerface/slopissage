@@ -164,7 +164,10 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
   border-radius: 50%; background: #17150fb3; color: #fff; border-color: #ffffff80;
 }
 .star:hover:not(:disabled) { background: #17150f; border-color: #fff; }
-.star[aria-pressed=true] { color: #ffc42e; border-color: #ffc42e; }
+.star[aria-pressed=true], .star.some { color: #ffc42e; border-color: #ffc42e; }
+.star small { font: 700 .75rem/1 system-ui, sans-serif; margin-left: 1px; }
+.fans { width: 100%; font-weight: 650; color: var(--gold-dark); overflow-wrap: anywhere; }
+.caption .fans { color: #ffc42e; }
 .meanwhile { gap: .6rem; }
 .meanwhile > div { min-width: 0; }
 .meanwhile .turn { font-size: 1.25rem; }
@@ -204,13 +207,17 @@ legend { font-size: .9rem; margin-bottom: .35rem; padding: 0; }
 .word.long { font-size: clamp(7.5px, 10.5cqi, 18px); }
 .guessing button.face:hover { background: #fffaf0; border-color: var(--gold-dark); }
 .marks {
-  position: absolute; inset: 3px 4px auto; font-size: clamp(8px, 7.5cqi, 12px); line-height: 1.2;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-soft);
+  position: absolute; top: 4px; left: 50%; translate: -50% 0; max-width: calc(100% - 8px); padding: .1em .6em; border-radius: 99px;
+  background: #17150f; color: #ffd75e; font-size: clamp(8px, 9cqi, 14px); font-weight: 700; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .marked { z-index: 1; }
 .marked .face { outline: 6px solid #ffc42e; outline-offset: 0; }
 .card.marked.marked.marked.marked .face { box-shadow: 0 0 0 9px #17150f, 0 0 26px 10px #ffc42ecc; }
 .cards:not(.keyed) .marked .face { background: #ffe39a; }
+/* what others think of choosing, readable on every colour of the key */
+.guessed { z-index: 1; }
+.card.guessed.guessed.guessed.guessed .face { outline: 4px dashed #ffc42e; outline-offset: 0; box-shadow: 0 0 0 7px #17150f; }
 .flip {
   position: absolute; inset: auto 4px 4px; min-height: 0; height: 30%; padding: 0;
   font-size: clamp(9px, 9.5cqi, 15px); line-height: 1; font-weight: 650; background: var(--gold); border-color: var(--gold-dark);

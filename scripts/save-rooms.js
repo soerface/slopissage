@@ -76,7 +76,8 @@ room('critic', { mode: 'duo', critic: 'brutal' }, ({ r, guesser, card, show }) =
 room('over', { mode: 'duo' }, ({ r, artist, guesser, card, show }) => {
   r.start();
   show('snail');
-  r.game.saved.set('snail2', { team: 'red', prompt: 'snail' });
+  r.save(artist('red'), 'snail2');
+  r.save(guesser('red'), 'snail1');
   r.reveal(guesser('red'), card('black'));
 });
 room('one computer', { local: true }, ({ r, artist, turn, other, show }) => {

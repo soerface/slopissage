@@ -34,7 +34,7 @@ export const QUIPS = [
 
 const MAX_PLAYERS = 30;
 const MAX_PROMPT = 300;
-const MAX_SAVED = 30;
+const MAX_SAVED = 60;
 
 const other = (team) => (team === 'red' ? 'blue' : 'red');
 const newId = () => randomBytes(12).toString('base64url');
@@ -103,7 +103,7 @@ export class Room {
         cards: g.cards.map((c) => ({ ...c, marks: [...c.marks] })),
         // The clue that is being guessed is also the last one in the history.
         clue: g.history.includes(g.clue) ? g.history.indexOf(g.clue) : g.clue,
-        saved: [...g.saved],
+        saved: [...g.saved].map(([image, entry]) => [image, { ...entry, by: [...entry.by] }]),
       },
     };
   }
@@ -132,7 +132,7 @@ export class Room {
       cards: data.game.cards.map((c) => ({ ...c, marks: new Set(c.marks) })),
       history,
       clue: typeof data.game.clue === 'number' ? history[data.game.clue] : clue(data.game.clue),
-      saved: new Map(data.game.saved ?? []),
+      saved: new Map((data.game.saved ?? []).map(([image, entry]) => [image, { ...entry, by: new Set(entry.by) }])),
     };
     room.game.next = clue(room.game.next);
     return room;
@@ -268,7 +268,7 @@ export class Room {
       clue: null, // of the team that has the turn, see newClue
       next: null, // the clue that the other team's Slopkünstler prepares meanwhile
       history: [],
-      saved: new Map(), // image -> { team, prompt }, shown to everyone at the end
+      saved: new Map(), // image -> { team, prompt, by (ids of the players) }, see `save`
       winner: null,
       reason: null,
     };
@@ -467,15 +467,30 @@ export class Room {
 
   // --- pictures to remember ---
 
-  /** Keeps a picture for the end of the game, or no longer. */
+  /**
+   * Gives a picture the player's star, or takes it back. At the end everyone sees the pictures with
+   * stars. The Slopkünstler can also give them to pictures that nobody else has seen.
+   */
   save(player, image) {
-    this.artistTeam(player);
+    if (player.shared && !player.master) throw new GameError('Dieses Fenster zeigt das Spiel nur an.');
+    if (!this.game) throw new GameError('Das geht gerade nicht.');
     const { saved, clue, next, history } = this.game;
-    if (saved.delete(image)) return;
-    const source = [clue, next, ...history].find((c) => c && [c.image, ...c.images, ...(c.job?.images ?? [])].includes(image));
-    if (!source) throw new GameError('Das Bild gibt es nicht mehr.');
+    const over = this.phase === 'over';
+    const entry = saved.get(image);
+    if (entry?.by.has(player.id)) {
+      entry.by.delete(player.id);
+      if (!entry.by.size && !over) saved.delete(image); // at the end others are looking at it
+      return;
+    }
+    const known = player.master ? [clue, next, ...history] : history;
+    const source = known.find((c) => c && [c.image, ...(player.master ? [...c.images, ...(c.job?.images ?? [])] : [])].includes(image));
+    if (!source && !(entry && (over || player.master))) throw new GameError('Das Bild gibt es nicht mehr.');
+    if (entry) {
+      entry.by.add(player.id);
+      return;
+    }
     if (saved.size >= MAX_SAVED) throw new GameError('Mehr als {max} Bilder könnt ihr nicht merken.', { max: MAX_SAVED });
-    saved.set(image, { team: source.team, prompt: source.prompt });
+    saved.set(image, { team: source.team, prompt: source.prompt, by: new Set([player.id]) });
   }
 
   /** All pictures that may still be shown to somebody. */
@@ -669,7 +684,15 @@ export class Room {
             }
           : null,
       next: g.next && player.master ? this.artistView(g.next) : null,
-      saved: over || player.master ? [...g.saved].map(([image, { team, prompt }]) => ({ image, team, prompt })) : [],
+      // Before the end only the Slopkünstler know that there are pictures that were never shown.
+      saved: [...g.saved].filter(([image]) => over || player.master || g.history.some((c) => c.image === image)).map(([image, entry]) => ({
+        image,
+        team: entry.team,
+        prompt: over || player.master ? entry.prompt : null,
+        stars: entry.by.size,
+        by: [...entry.by].map((id) => names.get(id)).filter(Boolean),
+        mine: entry.by.has(player.id),
+      })),
       history: g.history.map((c) => ({
         team: c.team,
         image: c.image,
